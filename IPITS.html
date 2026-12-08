@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IPITS - Acceso al sistema de inventario | Pit Stop Performance</title>
+    <meta name="description" content="Acceso al sistema de inventario de Pit Stop Performance.">
+    <!-- Página interna: no debe aparecer en buscadores -->
+    <meta name="robots" content="noindex, nofollow">
+
+    <!-- Fuentes sin bloquear el renderizado -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700&family=Nunito:wght@400;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700&family=Nunito:wght@400;600&display=swap"></noscript>
+
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/ipits.css?v=5">
+</head>
+<body class="pagina-ipits">
+
+    <!-- Menú Sticky -->
+    <header class="header sticky">
+        <button class="menu-toggle" id="btnMenu" aria-label="Abrir menú">☰</button>
+        <div class="header-brand">
+            <img src="img/logo.webp" alt="Pit Stop Performance" class="header-logo" width="45" height="45">
+            <span class="header-title">PIT STOP PERFORMANCE</span>
+        </div>
+
+        <!-- Navegación Escritorio -->
+        <nav class="navbar desktop-nav">
+            <ul class="nav-links">
+                <li><a href="index.html">Inicio</a></li>
+                <li><a href="nosotros.html">Nosotros</a></li>
+                <li><a href="IPITS.html" class="activo" aria-current="page">IPITS</a></li>
+                <li aria-hidden="true"><a href="#" tabindex="-1"></a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <!-- Capa de fondo borroso -->
+    <div class="menu-overlay" id="menuOverlay"></div>
+
+    <!-- Menú Lateral Desplegable (Móvil) -->
+    <div class="mobile-menu-drawer" id="mobileDrawer">
+        <div class="drawer-header">
+            <button class="close-btn" id="btnClose" aria-label="Cerrar menú">X</button>
+            <span>Menú</span>
+        </div>
+        <ul class="drawer-links">
+            <li><a href="index.html">Inicio</a></li>
+            <li><a href="nosotros.html">Nosotros</a></li>
+            <li><a href="IPITS.html" class="activo" aria-current="page">IPITS</a></li>
+            <li aria-hidden="true"><a href="#" tabindex="-1"></a></li>
+        </ul>
+        <div class="drawer-footer">
+            <img src="img/logo.webp" alt="Pit Stop Performance" class="drawer-logo" width="120" height="120">
+        </div>
+    </div>
+
+    <!-- ==========================================
+         ACCESO AL SISTEMA DE INVENTARIO
+         ========================================== -->
+    <main class="ipits-main">
+        <section class="login-card" aria-labelledby="tituloLogin">
+            <img src="img/logo.webp" alt="" class="login-logo" width="88" height="88">
+            <h1 id="tituloLogin">IPITS</h1>
+            <p class="login-sub">Sistema de inventario de Pit Stop Performance</p>
+
+            <form id="formLogin" class="login-form" novalidate onsubmit="return false;" data-destino="dashboard.html">
+                <div class="campo">
+                    <label for="usuario">Usuario o correo</label>
+                    <input id="usuario" name="usuario" type="text" autocomplete="username" placeholder="Ej. admin o admin@ipits.com" autocapitalize="none" spellcheck="false" required>
+                </div>
+
+                <div class="campo">
+                    <label for="clave">Contraseña</label>
+                    <div class="campo-clave">
+                        <input id="clave" name="clave" type="password" autocomplete="current-password" required>
+                        <button type="button" class="ver-clave" id="verClave" aria-pressed="false" aria-label="Mostrar contraseña">Mostrar</button>
+                    </div>
+                </div>
+
+                <p class="login-msg" id="loginMsg" role="alert" hidden></p>
+
+                <button type="submit" class="btn-login" id="btnLogin">Iniciar sesión</button>
+            </form>
+
+            <noscript><p class="login-msg error">Activa JavaScript en tu navegador para iniciar sesión.</p></noscript>
+            <p class="login-privacidad">Al iniciar sesión aceptas nuestro <a href="aviso-privacidad.html">Aviso de privacidad</a>.</p>
+            <p class="login-ayuda">¿Problemas para entrar? Contacta al administrador del sistema.</p>
+            <a class="login-volver" href="index.html">&larr; Volver al sitio</a>
+        </section>
+    </main>
+
+    <!-- Footer / Redes y Contacto -->
+    <footer class="footer">
+        <div class="social-boxes">
+            <div class="social-box">FB</div>
+            <div class="social-box">TW</div>
+            <div class="social-box">IG</div>
+        </div>
+        <div class="contact-info">
+            <p><strong>Tel.</strong> 777-109-12-49</p>
+            <p><strong>Dir.</strong> Av. de los Temixco #123, Centro</p>
+            <p><strong>Correo.</strong> contacto@motoreros.com</p>
+        </div>
+    </footer>
+
+    <script src="js/main.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
+    <script src="js/supabase.js?v=25" defer></script>
+    <script src="js/auth.js?v=25" defer></script>
+    <script src="js/login.js?v=25" defer></script>
+    <!-- Aviso si falta algún archivo (por ejemplo js/auth.js, que es nuevo) -->
+    <script>
+        window.addEventListener("load", function () {
+            var m = document.getElementById("loginMsg");
+            var falta = !window.IPITSAuth ? "js/auth.js" : (!window.IPITSLoginListo ? "js/login.js" : "");
+            if (m && falta) {
+                m.textContent = "No se cargó el archivo " + falta + ". Sube la carpeta js completa al sitio y recarga la página (Ctrl + F5).";
+                m.className = "login-msg error";
+                m.hidden = false;
+            }
+        });
+    </script>
+</body>
+</html>

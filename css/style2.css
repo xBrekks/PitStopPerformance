@@ -901,34 +901,86 @@
     }
 }
 
-/* ── Móvil / tablet: árbol vertical, correo debajo de la tarjeta ── */
+/* ── Móvil / tablet: tronco central, grupo de 3 a la izquierda y jefes a la derecha ──
+   Las tarjetas tienen alto fijo (--org-h) porque las líneas conectoras dependen de él. */
 @media (max-width: 1080px) {
+    .organigrama-section {
+        overflow-x: clip;
+    }
+
+    /* Margen lateral pequeño para que el árbol use casi todo el ancho sin pegarse al borde */
+    .organigrama-section .container {
+        padding-right: 12px;
+        padding-left: 12px;
+    }
+
+    .organigrama-section .section-title,
+    .organigrama-section .org-intro {
+        padding-right: 8px;
+        padding-left: 8px;
+    }
+
     .org-arbol {
-        --org-card: min(100%, 330px);
-        --org-foto: 64px;
-        display: block;
+        --org-w: clamp(104px, calc(50vw - 45px), 180px);   /* ancho de tarjeta: aprovecha el ancho disponible */
+        --org-card: var(--org-w);
+        --org-foto: 56px;
+        --org-h: 154px;     /* alto de tarjeta */
+        --org-pad: 14px;    /* espacio vertical entre tarjetas */
+        --org-tick: 39px;   /* centro de la foto, medido desde el borde superior de la tarjeta */
+        display: flex;
+        justify-content: center;
+        max-width: 600px;
+        margin: 0 auto;
     }
 
     .org-arbol li {
         display: block;
     }
 
-    .org-arbol .org-raiz > ul {
-        margin-left: 42px;
+    .org-arbol .org-raiz {
+        --org-gap: 10px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 2px minmax(0, 1fr);
+        justify-items: center;
+        width: 100%;
     }
 
+    .org-arbol .org-raiz > .persona {
+        grid-column: 1 / -1;
+        grid-row: 1;
+    }
+
+    .org-arbol .org-staff-izq,
+    .org-arbol .org-staff-der,
+    .org-arbol .org-gerentes,
     .org-arbol .org-hijos {
-        margin-left: 14px;
-    }
-
-    .org-arbol .org-lista > li,
-    .org-arbol .org-gerentes > li {
         position: relative;
-        padding: 14px 0 0 28px;
+        align-self: start;
     }
 
-    .org-arbol .org-lista > li::before,
-    .org-arbol .org-gerentes > li::before {
+    /* Izquierda: grupo de 3 con línea a la izquierda, unido al tronco por la 1ª tarjeta */
+    .org-arbol .org-staff-izq {
+        grid-column: 1;
+        grid-row: 2 / span 2;
+        justify-self: end;
+        margin-right: var(--org-gap);
+    }
+
+    .org-arbol .org-staff-izq::before {
+        content: "";
+        position: absolute;
+        top: calc(var(--org-pad) + var(--org-tick));
+        left: 0;
+        width: calc(100% + var(--org-gap));
+        border-top: 2px solid var(--org-linea);
+    }
+
+    .org-arbol .org-staff-izq > li {
+        position: relative;
+        padding: var(--org-pad) 0 0 12px;
+    }
+
+    .org-arbol .org-staff-izq > li::before {
         content: "";
         position: absolute;
         top: 0;
@@ -937,77 +989,200 @@
         border-left: 2px solid var(--org-linea);
     }
 
-    /* La línea se corta solo en el último elemento de cada árbol */
-    .org-arbol .org-hijos > li:last-child::before,
-    .org-arbol .org-gerentes > li:last-child::before {
-        bottom: auto;
-        height: 58px;
+    .org-arbol .org-staff-izq > li:first-child::before {
+        top: calc(var(--org-pad) + var(--org-tick));
     }
 
-    .org-arbol .org-lista > li::after,
-    .org-arbol .org-gerentes > li::after {
+    .org-arbol .org-staff-izq > li:last-child::before {
+        bottom: auto;
+        height: calc(var(--org-pad) + var(--org-tick));
+    }
+
+    .org-arbol .org-staff-izq > li::after {
         content: "";
         position: absolute;
-        top: 58px;
+        top: calc(var(--org-pad) + var(--org-tick));
         left: 0;
-        width: 26px;
+        width: 12px;
         border-top: 2px solid var(--org-linea);
     }
 
+    /* Derecha: 1 persona y luego los 3 jefes, todos colgados del tronco */
+    .org-arbol .org-staff-der {
+        grid-column: 3;
+        grid-row: 2;
+        justify-self: start;
+        margin-left: var(--org-gap);
+    }
+
+    .org-arbol .org-gerentes {
+        grid-column: 3;
+        grid-row: 3;
+        justify-self: start;
+        margin-left: var(--org-gap);
+    }
+
+    .org-arbol .org-staff-der > li,
+    .org-arbol .org-gerentes > li {
+        position: relative;
+        padding-top: var(--org-pad);
+    }
+
+    /* Tramo del tronco central junto a cada tarjeta */
+    .org-arbol .org-staff-der > li::before,
+    .org-arbol .org-gerentes > li::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: calc(-1 * (var(--org-gap) + 2px));
+        border-left: 2px solid var(--org-linea);
+    }
+
+    .org-arbol .org-gerentes > li:last-child::before {
+        bottom: auto;
+        height: calc(var(--org-pad) + var(--org-tick));
+    }
+
+    .org-arbol .org-staff-der > li::after,
+    .org-arbol .org-gerentes > li::after {
+        content: "";
+        position: absolute;
+        top: calc(var(--org-pad) + var(--org-tick));
+        left: calc(-1 * var(--org-gap));
+        width: var(--org-gap);
+        border-top: 2px solid var(--org-linea);
+    }
+
+    /* Colaboradores: debajo de su jefe, unidos por un corchete a la derecha */
+    .org-arbol .org-hijos::before {
+        content: "";
+        position: absolute;
+        top: calc(var(--org-tick) - var(--org-h));
+        left: var(--org-w);
+        width: 22px;
+        border-top: 2px solid var(--org-linea);
+    }
+
+    .org-arbol .org-hijos > li {
+        position: relative;
+        padding-top: var(--org-pad);
+    }
+
+    .org-arbol .org-hijos > li::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: calc(var(--org-w) + 20px);
+        border-left: 2px solid var(--org-linea);
+    }
+
+    .org-arbol .org-hijos > li:first-child::before {
+        top: calc(var(--org-tick) - var(--org-h));
+    }
+
+    .org-arbol .org-hijos > li:last-child::before {
+        bottom: auto;
+        height: calc(var(--org-pad) + var(--org-tick));
+    }
+
+    .org-arbol .org-hijos > li:first-child:last-child::before {
+        height: calc(var(--org-pad) + var(--org-h));
+    }
+
+    .org-arbol .org-hijos > li::after {
+        content: "";
+        position: absolute;
+        top: calc(var(--org-pad) + var(--org-tick));
+        left: var(--org-w);
+        width: 22px;
+        border-top: 2px solid var(--org-linea);
+    }
+
+    /* Tarjeta angosta y de alto fijo */
+    .persona {
+        width: var(--org-card);
+    }
+
     .persona-card {
-        display: flex;
-        align-items: center;
-        text-align: left;
+        display: block;
+        width: 100%;
+        height: var(--org-h);
+        text-align: center;
     }
 
     .persona-foto {
-        flex: none;
-        padding: 10px 0 10px 12px;
+        padding: 8px 0 6px;
+    }
+
+    .persona-foto img {
+        border-width: 2px;
     }
 
     .persona-info {
-        flex: 1;
-        align-self: stretch;
+        height: 80px;
         min-height: 0;
-        padding: 10px 36px 10px 12px;
-        margin-left: 12px;
-        border-top: 0;
-        border-left: 1px solid var(--morado-borde);
+        padding: 6px 4px;
+    }
+
+    .persona-nombre {
+        font-size: 1rem;
+    }
+
+    .persona-puesto {
+        font-size: 0.76rem;
     }
 
     .persona-flecha,
     .persona.abre-izq .persona-flecha {
-        top: 50%;
-        right: 12px;
+        top: calc(var(--org-tick) - 0.7rem);
+        right: 6px;
         left: auto;
-        margin-top: -0.7rem;
-        transform: rotate(90deg);
+        transform: rotate(-90deg);
     }
 
     .persona.abierto .persona-flecha,
     .persona.abre-izq.abierto .persona-flecha {
-        transform: rotate(-90deg);
+        transform: rotate(90deg);
     }
 
+    /* Sin desplazamiento al pasar el mouse: el correo se alinea con la tarjeta */
+    .persona-card:hover {
+        transform: none;
+    }
+
+    /* Submenú del correo: cubre la foto, dentro de la misma tarjeta (no sobresale) */
     .persona-correo,
     .persona.abre-izq .persona-correo {
-        position: static;
-        width: var(--org-card);
-        max-height: 0;
-        margin-top: 0;
-        padding: 0 14px;
-        overflow: hidden;
-        border-width: 0;
+        top: 3px;
+        right: 1px;
+        bottom: calc(var(--org-h) - 3px - 8px - var(--org-foto) - 6px);
+        left: 1px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        width: auto;
+        padding: 4px 6px;
+        background-color: rgba(10, 14, 36, 0.88);
+        border: 0;
+        border-radius: 8px 8px 0 0;
+        box-shadow: none;
+        text-align: center;
         transform: none;
-        transition: max-height 0.3s ease, opacity 0.25s ease, margin 0.3s ease, visibility 0.25s;
+        transition: opacity 0.2s ease, visibility 0.2s;
     }
 
-    .persona.abierto .persona-correo {
-        max-height: 110px;
-        margin-top: 8px;
-        padding: 12px 14px;
-        border-width: 1px;
-        border-top-width: 4px;
+    .persona-correo-titulo {
+        margin-bottom: 2px;
+        font-size: 0.8rem;
+    }
+
+    .persona-correo a {
+        display: block;
+        font-size: 0.68rem;
+        line-height: 1.25;
     }
 }
 

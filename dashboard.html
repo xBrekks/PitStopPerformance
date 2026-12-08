@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | IPITS · Pit Stop Performance</title>
+    <meta name="description" content="Sistema de inventario de Pit Stop Performance.">
+    <!-- Página interna: no debe aparecer en buscadores -->
+    <meta name="robots" content="noindex, nofollow">
+    <!-- El dashboard (incluido su Inicio) exige cuenta: sin sesión abierta se va al acceso -->
+    <script>
+        try {
+            if (!sessionStorage.getItem("ipits_sesion")) {
+                var v = location.hash.slice(1);
+                location.replace("IPITS.html" + (["inventario", "proveedores", "usuarios", "citas", "vehiculos", "servicios", "historial", "trazabilidad"].indexOf(v) >= 0 ? "?volver=" + v : ""));
+            }
+        } catch (e) { location.replace("IPITS.html"); }
+    </script>
+
+    <!-- Fuentes sin bloquear el renderizado -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700&family=Nunito:wght@400;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700&family=Nunito:wght@400;600&display=swap"></noscript>
+
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/dashboard.css?v=25">
+</head>
+<body class="app">
+    <a class="saltar" href="#contenido">Saltar al contenido</a>
+
+    <div class="shell" id="shell">
+
+        <!-- ============ Menú lateral ============ -->
+        <aside class="sidebar" id="sidebar" aria-label="Navegación principal">
+            <div class="sb-cab">
+                <a class="sb-marca" href="#inicio" aria-label="IPITS, ir al inicio">
+                    <img src="img/logo.webp" alt="" width="36" height="36">
+                    <span class="sb-texto">IPITS</span>
+                </a>
+                <button type="button" class="sb-toggle" id="btnSb" aria-label="Contraer menú" aria-expanded="true" aria-controls="sidebar">
+                    <span class="ico" data-ico="menu"></span>
+                </button>
+            </div>
+            <nav class="sb-nav">
+                <a class="sb-link" href="#inicio" data-vista="inicio" title="Inicio">
+                    <span class="ico" data-ico="inicio"></span><span class="sb-texto">Inicio</span>
+                </a>
+                <a class="sb-link" href="#inventario" data-vista="inventario" data-solo-personal title="Inventario">
+                    <span class="ico" data-ico="caja"></span><span class="sb-texto">Inventario</span>
+                </a>
+                <a class="sb-link" href="#proveedores" data-vista="proveedores" data-solo-admin title="Proveedores">
+                    <span class="ico" data-ico="camion"></span><span class="sb-texto">Proveedores</span>
+                </a>
+                <a class="sb-link" href="#usuarios" data-vista="usuarios" data-solo-admin title="Usuarios">
+                    <span class="ico" data-ico="usuario"></span><span class="sb-texto">Usuarios</span>
+                </a>
+                <a class="sb-link" href="#citas" data-vista="citas" data-roles="administrador cliente" title="Citas">
+                    <span class="ico" data-ico="calendario"></span><span class="sb-texto">Citas</span>
+                </a>
+                <a class="sb-link" href="#servicios" data-vista="servicios" data-solo-admin title="Servicios">
+                    <span class="ico" data-ico="herramienta"></span><span class="sb-texto">Servicios</span>
+                </a>
+                <a class="sb-link" href="#historial" data-vista="historial" data-solo-admin title="Historial y puntos">
+                    <span class="ico" data-ico="estrella"></span><span class="sb-texto">Historial</span>
+                </a>
+                <a class="sb-link" href="#trazabilidad" data-vista="trazabilidad" data-solo-admin title="Historial de Instalación">
+                    <span class="ico" data-ico="ruta"></span><span class="sb-texto">Historial de Instalación</span>
+                </a>
+                <a class="sb-link" href="#historial" data-vista="historial" data-roles="cliente" title="Mi carnet">
+                    <span class="ico" data-ico="estrella"></span><span class="sb-texto">Mi carnet</span>
+                </a>
+                <a class="sb-link" href="#vehiculos" data-vista="vehiculos" data-roles="cliente" title="Mis vehículos">
+                    <span class="ico" data-ico="auto"></span><span class="sb-texto">Mis vehículos</span>
+                </a>
+            </nav>
+        </aside>
+        <div class="sb-fondo" id="sbFondo"></div>
+
+        <div class="principal">
+
+            <!-- ============ Barra superior ============ -->
+            <header class="topbar">
+                <button type="button" class="sb-abrir" id="btnSbAbrir" aria-label="Abrir menú" aria-controls="sidebar">
+                    <span class="ico" data-ico="menu"></span>
+                </button>
+                <div class="top-usuario">
+                    <span class="top-nombre" id="userNombre"></span>
+                    <button type="button" class="btn-power" id="btnSalir" aria-label="Cerrar sesión" title="Cerrar sesión">
+                        <span class="ico" data-ico="power"></span>
+                    </button>
+                </div>
+            </header>
+
+            <main id="contenido" class="contenido" tabindex="-1">
+
+                <!-- ============ INICIO (Dashboard) ============ -->
+                <section id="vistaInicio" aria-labelledby="tInicio">
+                    <!-- Aviso al cliente cuando el taller le agendó una cita nueva -->
+                    <div class="noti" id="notiCitas" role="status" hidden>
+                        <span class="ico" data-ico="calendario"></span>
+                        <p id="notiTexto"></p>
+                        <a class="btn-mini" href="#citas">Ver mis citas</a>
+                        <button type="button" class="dlg-x" id="notiCerrar" aria-label="Cerrar aviso">&times;</button>
+                    </div>
+
+                    <h1 id="tInicio">Dashboard</h1>
+                    <p class="sub" id="bienvenida" data-solo-personal></p>
+
+                    <!-- Lo único que ve un cliente: su bienvenida y la mascota -->
+                    <div class="bienvenida-cliente" id="bienvenidaCliente" hidden>
+                        <img src="img/mascota.webp" alt="Mascota de Pit Stop Performance">
+                    </div>
+
+                    <!-- Resumen que deja el cierre diario de las 7:00 pm (solo administrador) -->
+                    <section class="resumen-dia" id="resumenDia" aria-labelledby="tResumenDia" data-solo-admin></section>
+
+                    <div class="modulos" data-solo-personal>
+                        <a class="mod" href="#usuarios" data-solo-admin>
+                            <span class="mod-icono">
+                                <span class="ico" data-ico="usuario"></span>
+                                <span class="mod-badge" id="cntClientes" aria-label="clientes activos">0</span>
+                            </span>
+                            <span class="mod-nombre">Usuarios</span>
+                        </a>
+                        <a class="mod" href="#citas" data-solo-admin>
+                            <span class="mod-icono">
+                                <span class="ico" data-ico="calendario"></span>
+                                <span class="mod-badge" id="cntCitas" aria-label="citas por confirmar">0</span>
+                            </span>
+                            <span class="mod-nombre">Citas</span>
+                        </a>
+                        <a class="mod" href="#servicios" data-solo-admin>
+                            <span class="mod-icono">
+                                <span class="ico" data-ico="herramienta"></span>
+                                <span class="mod-badge" id="cntServicios" aria-label="servicios activos">0</span>
+                            </span>
+                            <span class="mod-nombre">Servicios</span>
+                        </a>
+                        <a class="mod" href="#inventario">
+                            <span class="mod-icono">
+                                <span class="ico" data-ico="caja"></span>
+                                <span class="mod-badge" id="cntProductos" aria-label="artículos activos">0</span>
+                            </span>
+                            <span class="mod-nombre">Productos</span>
+                        </a>
+                        <button type="button" class="mod" data-acc="modulo-pendiente" data-modulo="Clientes">
+                            <span class="mod-icono"><span class="ico" data-ico="clientes"></span></span>
+                            <span class="mod-nombre">Clientes</span>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- ============ INVENTARIO ============ -->
+                <section id="vistaInventario" aria-labelledby="tInv" hidden>
+                    <div class="vista-cab">
+                        <div class="vista-tit">
+                            <h1 id="tInv">Inventario</h1>
+                            <div class="buscador">
+                                <span class="ico" data-ico="buscar"></span>
+                                <label for="bInv" class="sr-only">Buscar en el inventario</label>
+                                <input id="bInv" type="search" placeholder="Buscar" autocomplete="off">
+                            </div>
+                        </div>
+                        <div class="vista-acc">
+                            <label class="check" data-solo-admin>
+                                <input type="checkbox" id="verDeshab"> Ver deshabilitados
+                            </label>
+                            <button type="button" class="btn-pri" id="btnNuevoArt" data-solo-admin>Nuevo <span class="ico" data-ico="mas"></span></button>
+                        </div>
+                    </div>
+                    <p class="conteo" id="conteoInv" aria-live="polite"></p>
+
+                    <div class="tabla-caja">
+                        <table class="tabla">
+                            <caption class="sr-only">Artículos del inventario</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Código</th>
+                                    <th scope="col">Artículo</th>
+                                    <th scope="col">Categoría</th>
+                                    <th scope="col" class="num">Existencia</th>
+                                    <th scope="col">Proveedor</th>
+                                    <th scope="col">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyInv"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- ============ PROVEEDORES ============ -->
+                <section id="vistaProveedores" aria-labelledby="tProv" hidden>
+                    <div class="vista-cab">
+                        <div class="vista-tit">
+                            <h1 id="tProv">Proveedores</h1>
+                            <div class="buscador">
+                                <span class="ico" data-ico="buscar"></span>
+                                <label for="bProv" class="sr-only">Buscar proveedores</label>
+                                <input id="bProv" type="search" placeholder="Buscar" autocomplete="off">
+                            </div>
+                        </div>
+                        <div class="vista-acc">
+                            <button type="button" class="btn-pri" id="btnNuevoProv">Nuevo <span class="ico" data-ico="mas"></span></button>
+                        </div>
+                    </div>
+                    <p class="conteo" id="conteoProv" aria-live="polite"></p>
+
+                    <div class="tabla-caja">
+                        <table class="tabla tabla-prov">
+                            <caption class="sr-only">Proveedores</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Razón social</th>
+                                    <th scope="col">Nombre comercial</th>
+                                    <th scope="col">RFC</th>
+                                    <th scope="col">Contacto</th>
+                                    <th scope="col">Teléfono</th>
+                                    <th scope="col">Correo</th>
+                                    <th scope="col">Dirección</th>
+                                    <th scope="col">Ciudad</th>
+                                    <th scope="col">Días de crédito</th>
+                                    <th scope="col">Estado</th>
+                                    <th scope="col">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyProv"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- ============ USUARIOS (clientes) ============ -->
+                <section id="vistaUsuarios" aria-labelledby="tUsr" hidden>
+                    <div class="vista-cab">
+                        <div class="vista-tit">
+                            <h1 id="tUsr">Usuarios</h1>
+                            <div class="buscador">
+                                <span class="ico" data-ico="buscar"></span>
+                                <label for="bUsr" class="sr-only">Buscar usuarios</label>
+                                <input id="bUsr" type="search" placeholder="Buscar" autocomplete="off">
+                            </div>
+                        </div>
+                        <div class="vista-acc">
+                            <button type="button" class="btn-pri" id="btnNuevoCli">Nuevo cliente <span class="ico" data-ico="mas"></span></button>
+                            <button type="button" class="btn-pri" id="btnNuevoEmp" hidden>Nuevo empleado <span class="ico" data-ico="mas"></span></button>
+                        </div>
+                    </div>
+
+                    <!-- Usuarios clasificados por rol: clientes o personal del taller -->
+                    <div class="tabs" role="tablist" aria-label="Tipo de usuario">
+                        <button type="button" class="tab" role="tab" id="tabUsrClientes" aria-selected="true" aria-controls="panelClientes">Clientes <span class="tab-n" id="nClientes">0</span></button>
+                        <button type="button" class="tab" role="tab" id="tabUsrPersonal" aria-selected="false" aria-controls="panelPersonal" tabindex="-1">Personal <span class="tab-n" id="nPersonal">0</span></button>
+                    </div>
+
+                    <div id="panelClientes" role="tabpanel" aria-labelledby="tabUsrClientes">
+                    <p class="conteo" id="conteoUsr" aria-live="polite"></p>
+
+                    <div class="tabla-caja">
+                        <table class="tabla">
+                            <caption class="sr-only">Usuarios de tipo cliente</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Cliente</th>
+                                    <th scope="col" class="num">Edad</th>
+                                    <th scope="col">Lugar</th>
+                                    <th scope="col">Teléfono</th>
+                                    <th scope="col">Cuenta</th>
+                                    <th scope="col">Último acceso</th>
+                                    <th scope="col">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyUsr"></tbody>
+                        </table>
+                    </div>
+                    </div>
+
+                    <!-- Personal: empleados y administradores -->
+                    <div id="panelPersonal" role="tabpanel" aria-labelledby="tabUsrPersonal" hidden>
+                        <p class="ayuda roles-ayuda"><strong>Administrador:</strong> acceso total. <strong>Empleado:</strong> consulta el inventario y registra salidas. <strong>Mecánico:</strong> lo mismo que el empleado y además se le asignan citas (si no tiene correo, no entra al sistema). El <strong>puesto</strong> solo sirve para clasificar o anotar la especialidad.</p>
+                        <p class="conteo" id="conteoEmp" aria-live="polite"></p>
+                        <div class="tabla-caja">
+                            <table class="tabla">
+                                <caption class="sr-only">Personal del taller</caption>
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Nombre</th>
+                                        <th scope="col">Puesto / especialidad</th>
+                                        <th scope="col">Rol</th>
+                                        <th scope="col">Teléfono</th>
+                                        <th scope="col">Cuenta</th>
+                                        <th scope="col">Último acceso</th>
+                                        <th scope="col">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbodyEmp"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ============ CITAS (administrador: calendario · cliente: sus citas) ============ -->
+                <section id="vistaCitas" aria-labelledby="tCitas" hidden>
+                    <div class="vista-cab">
+                        <div class="vista-tit">
+                            <h1 id="tCitas">Citas</h1>
+                        </div>
+                        <div class="vista-acc">
+                            <button type="button" class="btn-pri" id="btnNuevaCita">Nueva cita <span class="ico" data-ico="mas"></span></button>
+                        </div>
+                    </div>
+
+                    <!-- Pestañas del administrador: la agenda o el resumen visual -->
+                    <div class="tabs" role="tablist" aria-label="Vista de citas" data-solo-admin>
+                        <button type="button" class="tab" role="tab" id="tabAgenda" aria-selected="true" aria-controls="panelAgenda">Agenda</button>
+                        <button type="button" class="tab" role="tab" id="tabResumen" aria-selected="false" aria-controls="panelResumen" tabindex="-1">Resumen</button>
+                    </div>
+
+                    <div id="panelAgenda" role="tabpanel" aria-labelledby="tabAgenda">
+                    <p class="horario-taller">Horario del taller: lunes a viernes de 9:00 a 18:00 · sábado de 9:00 a 13:00 · domingo cerrado. Las citas son en bloques de 2 horas: 9:00, 11:00, 13:00 y 15:00 (sábado 9:00 y 11:00).</p>
+
+                    <!-- Citas que agendaron los clientes y esperan mecánico -->
+                    <div class="por-confirmar" id="bloquePendientes" data-solo-admin>
+                        <h2 class="citas-tit">Por confirmar</h2>
+                        <p class="conteo" id="conteoPendientes" aria-live="polite"></p>
+                        <ul class="citas-lista" id="listaPendientes"></ul>
+                    </div>
+
+                    <div class="calendario" data-solo-admin>
+                        <div class="cal-cab">
+                            <button type="button" class="btn-ico" id="calPrev" aria-label="Mes anterior" title="Mes anterior">&lsaquo;</button>
+                            <h2 id="calMes" aria-live="polite"></h2>
+                            <button type="button" class="btn-ico" id="calSig" aria-label="Mes siguiente" title="Mes siguiente">&rsaquo;</button>
+                            <button type="button" class="btn-mini" id="calHoy">Hoy</button>
+                        </div>
+                        <div class="cal-grid" id="calGrid"></div>
+                    </div>
+
+                    <h2 class="citas-tit" id="citasTitulo">Mis citas</h2>
+                    <p class="conteo" id="conteoCitas" aria-live="polite"></p>
+                    <ul class="citas-lista" id="listaCitas"></ul>
+                    </div>
+
+                    <!-- ============ RESUMEN DE CITAS (administrador) ============ -->
+                    <div id="panelResumen" role="tabpanel" aria-labelledby="tabResumen" hidden>
+                        <!-- Un solo filtro, arriba de todo lo que afecta -->
+                        <div class="filtros">
+                            <label for="resPeriodo">Periodo</label>
+                            <select id="resPeriodo">
+                                <option value="mes">Este mes</option>
+                                <option value="prox30">Próximos 30 días</option>
+                                <option value="ult30">Últimos 30 días</option>
+                                <option value="ult90">Últimos 3 meses</option>
+                                <option value="todo">Todas las citas</option>
+                            </select>
+                            <span class="conteo" id="resRango" aria-live="polite"></span>
+                        </div>
+
+                        <div class="kpis" id="resKpis"></div>
+                        <div class="seg-fino" id="resSegmento" role="img"></div>
+
+                        <figure class="viz-card" id="resFigura">
+                            <figcaption class="viz-cab">
+                                <div>
+                                    <h2 class="citas-tit" id="resGrafTitulo">Citas por semana</h2>
+                                    <p class="conteo" id="resGrafSub"></p>
+                                </div>
+                                <button type="button" class="btn-mini" id="resVerTabla" aria-pressed="false">Ver como tabla</button>
+                            </figcaption>
+                            <ul class="viz-leyenda" id="resLeyenda" aria-label="Estados"></ul>
+                            <div class="viz-grafica" id="resGrafica"></div>
+                            <div class="viz-tabla" id="resTabla" hidden></div>
+                            <div class="viz-tooltip" id="resTooltip" role="tooltip" hidden></div>
+                        </figure>
+
+                        <h2 class="citas-tit">Detalle de citas</h2>
+                        <div class="tabs tabs-mini" role="tablist" aria-label="Filtrar el detalle por estado" id="resTabsEstado"></div>
+                        <div class="tabla-caja">
+                            <table class="tabla">
+                                <caption class="sr-only">Citas del periodo</caption>
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Fecha</th>
+                                        <th scope="col">Hora</th>
+                                        <th scope="col">Cliente</th>
+                                        <th scope="col">Servicio</th>
+                                        <th scope="col">Mecánico</th>
+                                        <th scope="col">Estado</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbodyResumen"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ============ SERVICIOS Y MECÁNICOS (administrador) ============ -->
+                <section id="vistaServicios" aria-labelledby="tServ" hidden>
+                    <div class="vista-cab">
+                        <div class="vista-tit">
+                            <h1 id="tServ">Servicios</h1>
+                        </div>
+                        <div class="vista-acc">
+                            <button type="button" class="btn-pri" id="btnNuevoServ">Nuevo servicio <span class="ico" data-ico="mas"></span></button>
+                        </div>
+                    </div>
+                    <p class="conteo" id="conteoServ" aria-live="polite"></p>
+                    <div class="tabla-caja">
+                        <table class="tabla">
+                            <caption class="sr-only">Servicios y precios</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Servicio</th>
+                                    <th scope="col">Categoría</th>
+                                    <th scope="col">Duración</th>
+                                    <th scope="col" class="num">Precio</th>
+                                    <th scope="col" class="num">Puntos</th>
+                                    <th scope="col">Estado</th>
+                                    <th scope="col">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyServ"></tbody>
+                        </table>
+                    </div>
+                    <p class="ayuda">Los precios son de mano de obra; las piezas se cotizan aparte. Al agendar, la cita guarda el precio de ese momento.</p>
+
+                    <p class="ayuda">Los mecánicos ahora se agregan en <a href="#usuarios">Usuarios → Personal</a> con el rol «Mecánico». Cada mecánico activo es un lugar por bloque en la agenda.</p>
+                </section>
+
+                <!-- ============ HISTORIAL Y PUNTOS (admin: todos los clientes · cliente: su carnet) ============ -->
+                <section id="vistaHistorial" aria-labelledby="tHist" hidden>
+                    <div class="vista-cab">
+                        <div class="vista-tit">
+                            <h1 id="tHist">Historial</h1>
+                            <div class="buscador" data-solo-admin>
+                                <span class="ico" data-ico="buscar"></span>
+                                <label for="bHist" class="sr-only">Buscar cliente</label>
+                                <input id="bHist" type="search" placeholder="Buscar cliente" autocomplete="off">
+                            </div>
+                        </div>
+                    </div>
+                    <p class="ayuda puntos-reglas" id="histReglas"></p>
+
+                    <!-- Administrador: puntos de todos los clientes -->
+                    <div id="histLista" data-solo-admin>
+                        <p class="conteo" id="conteoHist" aria-live="polite"></p>
+                        <div class="tabla-caja">
+                            <table class="tabla">
+                                <caption class="sr-only">Puntos por cliente</caption>
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Cliente</th>
+                                        <th scope="col" class="num">Servicios concluidos</th>
+                                        <th scope="col" class="num">Puntos ganados</th>
+                                        <th scope="col" class="num">Canjeados</th>
+                                        <th scope="col" class="num">Saldo</th>
+                                        <th scope="col">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbodyHist"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Carnet de un cliente (el cliente ve el suyo) -->
+                    <div id="carnet" hidden></div>
+                </section>
+
+                <!-- ============ HISTORIAL DE INSTALACIÓN: trazabilidad de piezas (administrador) ============ -->
+                <section id="vistaTrazabilidad" aria-labelledby="tTraza" hidden>
+                    <div class="vista-cab">
+                        <div class="vista-tit">
+                            <h1 id="tTraza">Historial de Instalación</h1>
+                        </div>
+                        <div class="vista-acc">
+                            <button type="button" class="btn-sec" id="btnUsoCita">Usar pieza en cita</button>
+                            <button type="button" class="btn-pri" id="btnNuevoLote">Registrar entrega <span class="ico" data-ico="mas"></span></button>
+                        </div>
+                    </div>
+                    <p class="ayuda">Cada pieza se rastrea desde que llega del proveedor (lote o entrega, quién la recibió) hasta que se instala en el vehículo de un cliente (cita y mecánico). Nada se borra: las entregas se <strong>anulan</strong> y los usos se <strong>corrigen</strong>, siempre con motivo, y todo queda en la bitácora.</p>
+
+                    <div class="tabs" role="tablist" aria-label="Historial de Instalación">
+                        <button type="button" class="tab" role="tab" id="tabTzLotes" aria-selected="true" aria-controls="panelTzLotes">Entregas y lotes</button>
+                        <button type="button" class="tab" role="tab" id="tabTzRastrear" aria-selected="false" aria-controls="panelTzRastrear" tabindex="-1">Rastrear</button>
+                        <button type="button" class="tab" role="tab" id="tabTzBitacora" aria-selected="false" aria-controls="panelTzBitacora" tabindex="-1">Bitácora</button>
+                    </div>
+
+                    <div id="panelTzLotes" role="tabpanel" aria-labelledby="tabTzLotes">
+                        <p class="conteo" id="conteoLotes" aria-live="polite"></p>
+                        <div class="tabla-caja">
+                            <table class="tabla">
+                                <caption class="sr-only">Entregas y lotes</caption>
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Lote</th>
+                                        <th scope="col">Artículo</th>
+                                        <th scope="col">Proveedor</th>
+                                        <th scope="col">Recepción</th>
+                                        <th scope="col">Recibió</th>
+                                        <th scope="col" class="num">Disponible</th>
+                                        <th scope="col">Usado en</th>
+                                        <th scope="col">Estado</th>
+                                        <th scope="col">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbodyLotes"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="panelTzRastrear" role="tabpanel" aria-labelledby="tabTzRastrear" hidden>
+                        <div class="rastreo-grid">
+                            <article class="rastreo-card">
+                                <h2 class="citas-tit"><span class="flecha adelante" aria-hidden="true">→</span> Hacia adelante</h2>
+                                <p class="ayuda">¿Qué clientes recibieron piezas de este lote?</p>
+                                <div class="f-campo">
+                                    <label for="rasLote">Lote</label>
+                                    <select id="rasLote"></select>
+                                </div>
+                                <div id="rasLoteRes"></div>
+                            </article>
+                            <article class="rastreo-card">
+                                <h2 class="citas-tit"><span class="flecha atras" aria-hidden="true">←</span> Hacia atrás</h2>
+                                <p class="ayuda">¿De qué proveedor y de qué entrega salió lo que se usó con este cliente?</p>
+                                <div class="f-campo">
+                                    <label for="rasCliente">Cliente</label>
+                                    <select id="rasCliente"></select>
+                                </div>
+                                <div id="rasClienteRes"></div>
+                            </article>
+                        </div>
+                    </div>
+
+                    <div id="panelTzBitacora" role="tabpanel" aria-labelledby="tabTzBitacora" hidden>
+                        <p class="conteo" id="conteoBitacora"></p>
+                        <ul class="bitacora" id="listaBitacora"></ul>
+                    </div>
+                </section>
+
+                <!-- ============ MIS VEHÍCULOS (solo cliente) ============ -->
+                <section id="vistaVehiculos" aria-labelledby="tVeh" hidden>
+                    <div class="vista-cab">
+                        <div class="vista-tit">
+                            <h1 id="tVeh">Mis vehículos</h1>
+                        </div>
+                        <div class="vista-acc">
+                            <button type="button" class="btn-pri" id="btnNuevoVeh">Agregar vehículo <span class="ico" data-ico="mas"></span></button>
+                        </div>
+                    </div>
+                    <p class="conteo" id="conteoVeh" aria-live="polite"></p>
+                    <ul class="citas-lista" id="listaVehiculos"></ul>
+                </section>
+
+                <p class="pie-demo"><span data-solo-personal>Datos guardados en Supabase · </span>
+                    <a class="link-plano" href="aviso-privacidad.html">Aviso de privacidad</a></p>
+            </main>
+        </div>
+    </div>
+
+    <!-- ============ Incrementar / decrementar existencia ============ -->
+    <dialog id="dlgMov" aria-labelledby="movTitulo">
+        <form class="dlg-cuerpo" id="formMov" novalidate>
+            <header class="dlg-cab">
+                <h2 id="movTitulo">Incrementar existencia</h2>
+                <button type="button" class="dlg-x" data-cerrar aria-label="Cerrar">&times;</button>
+            </header>
+
+            <p class="mov-art" id="movArt"></p>
+            <p class="mov-info" id="movInfo" aria-live="polite"></p>
+
+            <div class="f-campo">
+                <label for="movCantidad">Cantidad</label>
+                <input id="movCantidad" type="number" inputmode="numeric" min="1" step="1" required>
+            </div>
+            <div class="f-campo">
+                <label for="movMotivo">Motivo</label>
+                <select id="movMotivo" required></select>
+            </div>
+            <div class="f-campo">
+                <label for="movRef" id="lblRef">Referencia (opcional)</label>
+                <input id="movRef" type="text" maxlength="40" autocomplete="off">
+            </div>
+            <div class="f-campo">
+                <label for="movNota">Nota (opcional)</label>
+                <textarea id="movNota" rows="2" maxlength="200"></textarea>
+            </div>
+            <p class="ayuda">Se registrará a nombre de <strong id="movUsuario"></strong>.</p>
+
+            <p class="msg error" id="movMsg" role="alert" hidden></p>
+
+            <div class="dlg-pie">
+                <button type="button" class="btn-sec" data-cerrar>Cancelar</button>
+                <button type="submit" class="btn-pri" id="movGuardar">Aceptar</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- ============ Nuevo / editar artículo ============ -->
+    <dialog id="dlgArt" aria-labelledby="artTitulo">
+        <form class="dlg-cuerpo" id="formArt" novalidate>
+            <header class="dlg-cab">
+                <h2 id="artTitulo">Nuevo artículo</h2>
+                <button type="button" class="dlg-x" data-cerrar aria-label="Cerrar">&times;</button>
+            </header>
+
+            <input type="hidden" id="artId">
+
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="artSku">Código (SKU)</label>
+                    <input id="artSku" type="text" maxlength="20" autocomplete="off" required>
+                </div>
+                <div class="f-campo">
+                    <label for="artUbic">Ubicación</label>
+                    <input id="artUbic" type="text" maxlength="20" placeholder="Ej. A-01" autocomplete="off" required>
+                </div>
+            </div>
+            <div class="f-campo">
+                <label for="artNombre">Nombre</label>
+                <input id="artNombre" type="text" maxlength="120" autocomplete="off" required>
+            </div>
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="artCategoria">Categoría</label>
+                    <select id="artCategoria" required></select>
+                </div>
+                <div class="f-campo">
+                    <label for="artUnidad">Unidad</label>
+                    <select id="artUnidad" required></select>
+                </div>
+            </div>
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="artMin">Existencia mínima</label>
+                    <input id="artMin" type="number" inputmode="numeric" min="0" step="1" required>
+                </div>
+                <div class="f-campo">
+                    <label for="artProv">Proveedor</label>
+                    <select id="artProv"></select>
+                </div>
+            </div>
+            <p class="ayuda">La existencia de un artículo nuevo empieza en 0. Se registra con el botón <strong>+</strong> del inventario.</p>
+
+            <p class="msg error" id="artMsg" role="alert" hidden></p>
+
+            <div class="dlg-pie">
+                <button type="button" class="btn-sec" data-cerrar>Cancelar</button>
+                <button type="submit" class="btn-pri">Guardar</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- ============ Nuevo / editar proveedor (más de 10 campos) ============ -->
+    <dialog id="dlgProv" aria-labelledby="provTitulo">
+        <form class="dlg-cuerpo" id="formProv" novalidate>
+            <header class="dlg-cab">
+                <h2 id="provTitulo">Nuevo proveedor</h2>
+                <button type="button" class="dlg-x" data-cerrar aria-label="Cerrar">&times;</button>
+            </header>
+
+            <input type="hidden" id="pvId">
+
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="pvRazon">Razón social</label>
+                    <input id="pvRazon" type="text" maxlength="120" autocomplete="off" required>
+                </div>
+                <div class="f-campo">
+                    <label for="pvComercial">Nombre comercial</label>
+                    <input id="pvComercial" type="text" maxlength="80" autocomplete="off">
+                </div>
+            </div>
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="pvRfc">RFC</label>
+                    <input id="pvRfc" type="text" maxlength="13" autocomplete="off">
+                </div>
+                <div class="f-campo">
+                    <label for="pvContacto">Persona de contacto</label>
+                    <input id="pvContacto" type="text" maxlength="100" autocomplete="off">
+                </div>
+            </div>
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="pvTel">Teléfono</label>
+                    <input id="pvTel" type="tel" maxlength="20" autocomplete="off">
+                </div>
+                <div class="f-campo">
+                    <label for="pvCorreo">Correo</label>
+                    <input id="pvCorreo" type="email" maxlength="120" autocomplete="off">
+                </div>
+            </div>
+            <div class="f-campo">
+                <label for="pvDireccion">Dirección</label>
+                <input id="pvDireccion" type="text" maxlength="200" autocomplete="off">
+            </div>
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="pvCiudad">Ciudad</label>
+                    <input id="pvCiudad" type="text" maxlength="80" autocomplete="off">
+                </div>
+                <div class="f-campo">
+                    <label for="pvCredito">Días de crédito</label>
+                    <input id="pvCredito" type="number" inputmode="numeric" min="0" step="1" value="0">
+                </div>
+            </div>
+            <label class="check" id="grpProvActivo">
+                <input type="checkbox" id="pvActivo" checked> Proveedor activo
+            </label>
+
+            <p class="msg error" id="provMsg" role="alert" hidden></p>
+
+            <div class="dlg-pie">
+                <button type="button" class="btn-sec" data-cerrar>Cancelar</button>
+                <button type="submit" class="btn-pri">Guardar</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- ============ Nuevo cliente ============ -->
+    <dialog id="dlgCli" aria-labelledby="cliTitulo">
+        <form class="dlg-cuerpo" id="formCli" novalidate>
+            <header class="dlg-cab">
+                <h2 id="cliTitulo">Nuevo cliente</h2>
+                <button type="button" class="dlg-x" data-cerrar aria-label="Cerrar">&times;</button>
+            </header>
+
+            <input type="hidden" id="cliId">
+
+            <div class="f-campo">
+                <label for="cliNombre">Nombre completo</label>
+                <input id="cliNombre" type="text" maxlength="100" autocomplete="off" required>
+            </div>
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="cliEdad">Edad</label>
+                    <input id="cliEdad" type="number" inputmode="numeric" min="1" max="120" step="1" required>
+                </div>
+                <div class="f-campo">
+                    <label for="cliLugar">Lugar (ciudad o municipio)</label>
+                    <input id="cliLugar" type="text" maxlength="100" autocomplete="off" placeholder="Ej. Cuernavaca" required>
+                </div>
+            </div>
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="cliCorreo">Correo</label>
+                    <input id="cliCorreo" type="email" maxlength="120" autocomplete="off" required>
+                </div>
+                <div class="f-campo">
+                    <label for="cliTel">Teléfono</label>
+                    <input id="cliTel" type="tel" maxlength="20" autocomplete="off">
+                </div>
+            </div>
+            <p class="ayuda" id="cliAyuda">El correo será su usuario para entrar. Al guardar se genera una contraseña al azar que verás una sola vez.</p>
+            <label class="check" id="grpCliAviso">
+                <input type="checkbox" id="cliAviso"> El cliente recibió y aceptó el <a href="aviso-privacidad.html" target="_blank" rel="noopener">aviso de privacidad</a>
+            </label>
+
+            <p class="msg error" id="cliMsg" role="alert" hidden></p>
+
+            <div class="dlg-pie">
+                <button type="button" class="btn-sec" data-cerrar>Cancelar</button>
+                <button type="submit" class="btn-pri" id="cliGuardar">Guardar y generar contraseña</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- ============ Nueva cita ============ -->
+    <dialog id="dlgCita" aria-labelledby="citaTitulo">
+        <form class="dlg-cuerpo" id="formCita" novalidate>
+            <header class="dlg-cab">
+                <h2 id="citaTitulo">Nueva cita</h2>
+                <button type="button" class="dlg-x" data-cerrar aria-label="Cerrar">&times;</button>
+            </header>
+
+            <div class="f-campo" data-solo-admin>
+                <label for="citaCliente">Cliente</label>
+                <select id="citaCliente"></select>
+            </div>
+            <div class="f-campo">
+                <label for="citaServicio">Servicio</label>
+                <select id="citaServicio" required></select>
+            </div>
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="citaFecha">Fecha</label>
+                    <input id="citaFecha" type="date" required>
+                </div>
+                <div class="f-campo">
+                    <label for="citaHora">Hora</label>
+                    <select id="citaHora" required></select>
+                </div>
+            </div>
+            <p class="ayuda" id="citaHorarioInfo" aria-live="polite"></p>
+            <div class="f-campo" data-solo-admin>
+                <label for="citaMecanico">Mecánico</label>
+                <select id="citaMecanico"></select>
+            </div>
+            <div class="f-campo">
+                <label for="citaVehiculo">Vehículo</label>
+                <select id="citaVehiculo"></select>
+            </div>
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="citaTipo">Tipo de vehículo</label>
+                    <select id="citaTipo" required></select>
+                </div>
+                <div class="f-campo">
+                    <label for="citaMarca">Marca</label>
+                    <input id="citaMarca" type="text" maxlength="60" autocomplete="off" placeholder="Ej. Nissan" required>
+                </div>
+            </div>
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="citaModelo">Modelo</label>
+                    <input id="citaModelo" type="text" maxlength="60" autocomplete="off" placeholder="Ej. Versa 2019" required>
+                </div>
+                <div class="f-campo">
+                    <label for="citaColor">Color</label>
+                    <input id="citaColor" type="text" maxlength="40" autocomplete="off" required>
+                </div>
+            </div>
+            <div class="f-campo">
+                <label for="citaPlaca">Placa</label>
+                <input id="citaPlaca" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ej. PRK-123-A" required>
+            </div>
+            <div class="f-campo">
+                <label for="citaCaract">Características o servicio que necesita (opcional)</label>
+                <textarea id="citaCaract" rows="3" maxlength="300" placeholder="Ej. Ruido al frenar, cambio de aceite, rin de 15 pulgadas..."></textarea>
+            </div>
+            <label class="check" id="grpCitaGuardarVeh" hidden>
+                <input type="checkbox" id="citaGuardarVeh" checked> Guardar este vehículo en «Mis vehículos»
+            </label>
+
+            <p class="msg error" id="citaMsg" role="alert" hidden></p>
+
+            <div class="dlg-pie">
+                <button type="button" class="btn-sec" data-cerrar>Cancelar</button>
+                <button type="submit" class="btn-pri" id="citaGuardar">Agendar cita</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- ============ Asignar mecánico (confirma la cita) ============ -->
+    <dialog id="dlgAsignar" aria-labelledby="asignarTitulo">
+        <form class="dlg-cuerpo" id="formAsignar" novalidate>
+            <header class="dlg-cab">
+                <h2 id="asignarTitulo">Asignar mecánico</h2>
+                <button type="button" class="dlg-x" data-cerrar aria-label="Cerrar">&times;</button>
+            </header>
+            <p class="cf-mensaje" id="asignarCita"></p>
+            <div class="f-campo">
+                <label for="asignarMecanico">Mecánico</label>
+                <select id="asignarMecanico" required></select>
+            </div>
+            <p class="ayuda">Al asignarlo, la cita queda <strong>confirmada</strong> y se le avisa al cliente cuando entre.</p>
+            <p class="msg error" id="asignarMsg" role="alert" hidden></p>
+            <div class="dlg-pie">
+                <button type="button" class="btn-sec" data-cerrar>Cancelar</button>
+                <button type="submit" class="btn-pri" id="asignarGuardar">Asignar y confirmar</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- ============ Nuevo / editar servicio ============ -->
+    <dialog id="dlgServ" aria-labelledby="servTitulo">
+        <form class="dlg-cuerpo" id="formServ" novalidate>
+            <header class="dlg-cab">
+                <h2 id="servTitulo">Nuevo servicio</h2>
+                <button type="button" class="dlg-x" data-cerrar aria-label="Cerrar">&times;</button>
+            </header>
+            <input type="hidden" id="servId">
+            <div class="f-campo">
+                <label for="servNombre">Nombre</label>
+                <input id="servNombre" type="text" maxlength="80" autocomplete="off" required>
+            </div>
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="servCategoria">Categoría</label>
+                    <select id="servCategoria" required></select>
+                </div>
+                <div class="f-campo">
+                    <label for="servDuracion">Duración</label>
+                    <select id="servDuracion" required></select>
+                </div>
+            </div>
+            <div class="f-campo">
+                <label for="servPrecio">Precio (MXN)</label>
+                <input id="servPrecio" type="number" inputmode="decimal" min="0" step="0.01" required>
+            </div>
+            <div class="f-campo">
+                <label for="servDesc">Descripción (opcional)</label>
+                <textarea id="servDesc" rows="2" maxlength="200"></textarea>
+            </div>
+            <p class="msg error" id="servMsg" role="alert" hidden></p>
+            <div class="dlg-pie">
+                <button type="button" class="btn-sec" data-cerrar>Cancelar</button>
+                <button type="submit" class="btn-pri">Guardar</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- ============ Registrar / corregir entrega (lote) ============ -->
+    <dialog id="dlgLote" aria-labelledby="loteTitulo">
+        <form class="dlg-cuerpo" id="formLote" novalidate>
+            <header class="dlg-cab">
+                <h2 id="loteTitulo">Registrar entrega</h2>
+                <button type="button" class="dlg-x" data-cerrar aria-label="Cerrar">&times;</button>
+            </header>
+            <input type="hidden" id="loteId">
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="loteArticulo">Artículo</label>
+                    <select id="loteArticulo" required></select>
+                </div>
+                <div class="f-campo">
+                    <label for="loteProveedor">Proveedor</label>
+                    <select id="loteProveedor" required></select>
+                </div>
+            </div>
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="loteFecha">Fecha de recepción</label>
+                    <input id="loteFecha" type="date" required>
+                </div>
+                <div class="f-campo">
+                    <label for="loteCantidad">Cantidad recibida</label>
+                    <input id="loteCantidad" type="number" inputmode="numeric" min="1" step="1" required>
+                </div>
+            </div>
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="loteRecibio">Recibió (empleado responsable)</label>
+                    <select id="loteRecibio" required></select>
+                </div>
+                <div class="f-campo">
+                    <label for="loteNota">Nota de remisión o factura</label>
+                    <input id="loteNota" type="text" maxlength="60" autocomplete="off" placeholder="Ej. R-1043">
+                </div>
+            </div>
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="loteLoteFab">Lote del fabricante (si trae)</label>
+                    <input id="loteLoteFab" type="text" maxlength="60" autocomplete="off">
+                </div>
+                <div class="f-campo">
+                    <label for="loteCad">Caducidad (si aplica)</label>
+                    <input id="loteCad" type="date">
+                </div>
+            </div>
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="loteMarca">Marca</label>
+                    <input id="loteMarca" type="text" maxlength="60" autocomplete="off" placeholder="Ej. TOMCO TI">
+                </div>
+                <div class="f-campo">
+                    <label for="lotePais">País de origen</label>
+                    <input id="lotePais" type="text" maxlength="40" autocomplete="off" placeholder="Ej. China">
+                </div>
+            </div>
+            <div class="f-campo">
+                <label for="loteImportador">Importador / distribuidor (datos del empaque)</label>
+                <textarea id="loteImportador" rows="2" maxlength="300"></textarea>
+            </div>
+            <div class="f-campo">
+                <label for="loteNotas">Notas (opcional)</label>
+                <textarea id="loteNotas" rows="2" maxlength="500"></textarea>
+            </div>
+            <div class="f-campo" id="grpLoteMotivo" hidden>
+                <label for="loteMotivo">Motivo de la corrección (obligatorio; queda en la bitácora)</label>
+                <textarea id="loteMotivo" rows="2" maxlength="300" placeholder="Ej. La nota de remisión se capturó mal"></textarea>
+            </div>
+            <p class="ayuda" id="loteAyuda">Al guardar se crea el lote con su código interno y la entrada al inventario.</p>
+            <p class="msg error" id="loteMsg" role="alert" hidden></p>
+            <div class="dlg-pie">
+                <button type="button" class="btn-sec" data-cerrar>Cancelar</button>
+                <button type="submit" class="btn-pri" id="loteGuardar">Registrar entrega</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- ============ Usar piezas de un lote en una cita ============ -->
+    <dialog id="dlgUso" aria-labelledby="usoTitulo">
+        <form class="dlg-cuerpo" id="formUso" novalidate>
+            <header class="dlg-cab">
+                <h2 id="usoTitulo">Usar pieza en una cita</h2>
+                <button type="button" class="dlg-x" data-cerrar aria-label="Cerrar">&times;</button>
+            </header>
+            <div class="f-campo">
+                <label for="usoLote">Lote</label>
+                <select id="usoLote" required></select>
+            </div>
+            <div class="f-campo">
+                <label for="usoCita">Cita (cliente y vehículo)</label>
+                <select id="usoCita" required></select>
+            </div>
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="usoCantidad">Cantidad</label>
+                    <input id="usoCantidad" type="number" inputmode="numeric" min="1" step="1" value="1" required>
+                </div>
+                <div class="f-campo">
+                    <label for="usoEmpleado">Instaló (empleado responsable)</label>
+                    <select id="usoEmpleado" required></select>
+                </div>
+            </div>
+            <div class="f-campo">
+                <label for="usoNota">Nota (opcional)</label>
+                <input id="usoNota" type="text" maxlength="200" autocomplete="off" placeholder="Ej. Se reemplazó el sensor dañado">
+            </div>
+            <p class="ayuda" id="usoInfo"></p>
+            <p class="msg error" id="usoMsg" role="alert" hidden></p>
+            <div class="dlg-pie">
+                <button type="button" class="btn-sec" data-cerrar>Cancelar</button>
+                <button type="submit" class="btn-pri" id="usoGuardar">Registrar uso</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- ============ Motivo obligatorio (anular lote / corregir uso) ============ -->
+    <dialog id="dlgMotivo" aria-labelledby="motivoTitulo">
+        <form class="dlg-cuerpo" id="formMotivo" novalidate>
+            <header class="dlg-cab">
+                <h2 id="motivoTitulo">Motivo</h2>
+            </header>
+            <p class="cf-mensaje" id="motivoMensaje"></p>
+            <div class="f-campo">
+                <label for="motivoTexto">Motivo (obligatorio; queda en la bitácora)</label>
+                <textarea id="motivoTexto" rows="3" maxlength="300"></textarea>
+            </div>
+            <p class="msg error" id="motivoMsg" role="alert" hidden></p>
+            <div class="dlg-pie">
+                <button type="button" class="btn-sec" id="motivoCancelar">Cancelar</button>
+                <button type="submit" class="btn-pri peligro" id="motivoAceptar">Aceptar</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- ============ Concluir servicio (otorga los puntos) ============ -->
+    <dialog id="dlgConcluir" aria-labelledby="concluirTitulo">
+        <form class="dlg-cuerpo" id="formConcluir" novalidate>
+            <header class="dlg-cab">
+                <h2 id="concluirTitulo">Concluir servicio</h2>
+                <button type="button" class="dlg-x" data-cerrar aria-label="Cerrar">&times;</button>
+            </header>
+            <div class="concluir-resumen">
+                <div class="concluir-foto" id="concluirFoto"></div>
+                <div>
+                    <p class="cf-mensaje" id="concluirCita"></p>
+                    <p class="concluir-puntos" id="concluirPuntos"></p>
+                </div>
+            </div>
+            <div class="f-campo">
+                <label for="concluirTrabajo">Trabajo realizado (opcional; lo verá el cliente en su historial)</label>
+                <textarea id="concluirTrabajo" rows="3" maxlength="500" placeholder="Ej. Se cambiaron balatas delanteras y se rectificaron discos."></textarea>
+            </div>
+            <p class="msg error" id="concluirMsg" role="alert" hidden></p>
+            <div class="dlg-pie">
+                <button type="button" class="btn-sec" data-cerrar>Cancelar</button>
+                <button type="submit" class="btn-pri" id="concluirGuardar">Concluir y otorgar puntos</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- ============ Canjear puntos ============ -->
+    <dialog id="dlgCanje" aria-labelledby="canjeTitulo">
+        <form class="dlg-cuerpo" id="formCanje" novalidate>
+            <header class="dlg-cab">
+                <h2 id="canjeTitulo">Canjear puntos</h2>
+                <button type="button" class="dlg-x" data-cerrar aria-label="Cerrar">&times;</button>
+            </header>
+            <p class="cf-mensaje" id="canjeCliente"></p>
+            <div class="f-campo">
+                <label for="canjePuntos">Puntos a canjear</label>
+                <select id="canjePuntos" required></select>
+            </div>
+            <div class="f-campo">
+                <label for="canjeDesc">Nota (opcional)</label>
+                <input id="canjeDesc" type="text" maxlength="200" autocomplete="off" placeholder="Ej. Aplicado en el cambio de aceite del 20 nov">
+            </div>
+            <p class="ayuda">Cada 100 puntos equivalen a $20 de descuento. El canje se resta del saldo y no se puede deshacer.</p>
+            <p class="msg error" id="canjeMsg" role="alert" hidden></p>
+            <div class="dlg-pie">
+                <button type="button" class="btn-sec" data-cerrar>Cancelar</button>
+                <button type="submit" class="btn-pri" id="canjeGuardar">Canjear</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- Selector de archivo para la foto del vehículo (lo abre el botón de cada vehículo) -->
+    <input type="file" id="fotoVehiculo" accept="image/jpeg,image/png,image/webp" hidden>
+
+    <!-- ============ Agregar vehículo (cliente) ============ -->
+    <dialog id="dlgVeh" aria-labelledby="vehTitulo">
+        <form class="dlg-cuerpo" id="formVeh" novalidate>
+            <header class="dlg-cab">
+                <h2 id="vehTitulo">Agregar vehículo</h2>
+                <button type="button" class="dlg-x" data-cerrar aria-label="Cerrar">&times;</button>
+            </header>
+
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="vehTipo">Tipo de vehículo</label>
+                    <select id="vehTipo" required></select>
+                </div>
+                <div class="f-campo">
+                    <label for="vehMarca">Marca</label>
+                    <input id="vehMarca" type="text" maxlength="60" autocomplete="off" placeholder="Ej. Nissan" required>
+                </div>
+            </div>
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="vehModelo">Modelo</label>
+                    <input id="vehModelo" type="text" maxlength="60" autocomplete="off" placeholder="Ej. Versa 2019" required>
+                </div>
+                <div class="f-campo">
+                    <label for="vehColor">Color</label>
+                    <input id="vehColor" type="text" maxlength="40" autocomplete="off" required>
+                </div>
+            </div>
+            <div class="f-campo">
+                <label for="vehPlaca">Placa</label>
+                <input id="vehPlaca" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ej. PRK-123-A" required>
+            </div>
+            <div class="f-campo">
+                <label for="vehCaract">Características (opcional)</label>
+                <textarea id="vehCaract" rows="2" maxlength="300" placeholder="Ej. Rin de 15 pulgadas, transmisión automática..."></textarea>
+            </div>
+
+            <p class="msg error" id="vehMsg" role="alert" hidden></p>
+
+            <div class="dlg-pie">
+                <button type="button" class="btn-sec" data-cerrar>Cancelar</button>
+                <button type="submit" class="btn-pri" id="vehGuardar">Guardar vehículo</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- ============ Nuevo / editar empleado ============ -->
+    <dialog id="dlgEmp" aria-labelledby="empTitulo">
+        <form class="dlg-cuerpo" id="formEmp" novalidate>
+            <header class="dlg-cab">
+                <h2 id="empTitulo">Nuevo empleado</h2>
+                <button type="button" class="dlg-x" data-cerrar aria-label="Cerrar">&times;</button>
+            </header>
+            <input type="hidden" id="empId">
+            <div class="f-campo">
+                <label for="empNombre">Nombre completo</label>
+                <input id="empNombre" type="text" maxlength="100" autocomplete="off" required>
+            </div>
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="empCorreo" id="empCorreoLbl">Correo</label>
+                    <input id="empCorreo" type="email" maxlength="120" autocomplete="off" required>
+                </div>
+                <div class="f-campo">
+                    <label for="empTel">Teléfono (opcional)</label>
+                    <input id="empTel" type="tel" maxlength="20" autocomplete="off">
+                </div>
+            </div>
+            <div class="f-fila">
+                <div class="f-campo">
+                    <label for="empPuesto">Puesto o especialidad</label>
+                    <input id="empPuesto" type="text" maxlength="60" autocomplete="off" list="listaPuestos" placeholder="Ej. Frenos y suspensión">
+                    <datalist id="listaPuestos">
+                        <option value="Mecánico general"></option>
+                        <option value="Motor y afinación"></option>
+                        <option value="Frenos y suspensión"></option>
+                        <option value="Sistema eléctrico"></option>
+                        <option value="Recepción"></option>
+                        <option value="Almacén"></option>
+                        <option value="Administración"></option>
+                        <option value="Gerencia"></option>
+                    </datalist>
+                </div>
+                <div class="f-campo">
+                    <label for="empRol">Rol (permisos)</label>
+                    <select id="empRol" required>
+                        <option value="empleado">Empleado: inventario y salidas</option>
+                        <option value="mecanico">Mecánico: se le asignan citas</option>
+                        <option value="administrador">Administrador: acceso total</option>
+                    </select>
+                </div>
+            </div>
+            <p class="ayuda" id="empAyuda">El correo será su usuario para entrar. Al guardar se genera una contraseña al azar que verás una sola vez.</p>
+            <p class="msg error" id="empMsg" role="alert" hidden></p>
+            <div class="dlg-pie">
+                <button type="button" class="btn-sec" data-cerrar>Cancelar</button>
+                <button type="submit" class="btn-pri" id="empGuardar">Guardar y generar contraseña</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- ============ Contraseña generada (se muestra una sola vez) ============ -->
+    <dialog id="dlgClave" aria-labelledby="claveTitulo">
+        <div class="dlg-cuerpo">
+            <header class="dlg-cab">
+                <h2 id="claveTitulo">Contraseña generada</h2>
+                <button type="button" class="dlg-x" data-cerrar aria-label="Cerrar">&times;</button>
+            </header>
+
+            <p class="ayuda">Esta contraseña <strong>no se guarda en ningún lado</strong>. Cópiala ahora y crea la cuenta en Supabase:</p>
+            <div class="f-campo">
+                <label for="claveCorreo">Correo</label>
+                <input id="claveCorreo" type="text" readonly>
+            </div>
+            <div class="f-campo">
+                <label for="claveValor">Contraseña</label>
+                <div class="clave-fila">
+                    <input id="claveValor" class="clave-valor" type="text" readonly spellcheck="false">
+                    <button type="button" class="btn-sec" id="claveCopiar">Copiar</button>
+                </div>
+            </div>
+            <ol class="pasos">
+                <li>En Supabase entra a <strong>Authentication → Users → Add user → Create new user</strong>.</li>
+                <li>Escribe este correo y esta contraseña.</li>
+                <li>Marca <strong>Auto Confirm User</strong> y da clic en <strong>Create user</strong>.</li>
+                <li>Entrega la contraseña a la persona de forma privada.</li>
+            </ol>
+            <p class="ayuda">Si la pierdes antes de crear la cuenta, usa el botón de la llave en la tabla para generar otra.</p>
+
+            <div class="dlg-pie">
+                <button type="button" class="btn-pri" data-cerrar>Listo</button>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- ============ Confirmación ============ -->
+    <dialog id="dlgConfirm" aria-labelledby="cfTitulo">
+        <div class="dlg-cuerpo">
+            <header class="dlg-cab">
+                <h2 id="cfTitulo">Confirmar</h2>
+            </header>
+            <p id="cfMensaje" class="cf-mensaje"></p>
+            <div class="dlg-pie">
+                <button type="button" class="btn-sec" id="cfCancelar">Cancelar</button>
+                <button type="button" class="btn-pri" id="cfAceptar">Aceptar</button>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- Avisos -->
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+    <!-- Genera el PDF de la cita en el navegador -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="js/supabase.js?v=25"></script>
+    <script src="js/auth.js?v=25"></script>
+    <script src="js/datos.js?v=25"></script>
+    <script src="js/dashboard.js?v=25"></script>
+</body>
+</html>

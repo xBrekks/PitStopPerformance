@@ -1,0 +1,525 @@
+// ============================================================================
+//  IPITS — Base de datos de Pit Stop Performance (Supabase · PostgreSQL)
+//  Formato: DBML (extensión vscode-dbml o dbdiagram.io)
+//
+//  Este diagrama describe lo que crea supabase/esquema.sql. Si cambias uno,
+//  cambia el otro: el .sql es el que se corre en Supabase.
+//
+//  Grupos de tablas
+//    1. acceso     → cuentas de Supabase Auth, perfiles (rol de cada cuenta) y fichas del personal
+//    2. clientes   → fichas de clientes y sus vehículos
+//    3. agenda     → servicios con precio, mecánicos y citas
+//    4. catalogo   → proveedores
+//    5. inventario → artículos y movimientos (kardex)
+//    6. trazabilidad → lotes (entregas de proveedor) y bitácora de cambios
+// ============================================================================
+
+Project ipits {
+  database_type: 'PostgreSQL'
+  Note: '''
+  # IPITS · Pit Stop Performance
+
+  **Reglas de diseño (las hace cumplir la base de datos, no solo la página)**
+  1. La existencia de un artículo NO se guarda ni se edita: es la suma de
+     `movimientos.cantidad` (vista `v_articulos`). Los botones **+** y **−** crean movimientos.
+  2. Los movimientos solo se crean con la función `registrar_movimiento()` y nunca se
+     modifican ni se borran (no hay permisos de UPDATE ni DELETE).
+  3. Nada importante se borra: artículos, proveedores, servicios, mecánicos y clientes se
+     **deshabilitan** (`activo = false`). Un proveedor con artículos o movimientos no se puede borrar.
+  4. Las contraseñas las guarda Supabase Auth (`auth.users`); nunca pasan por estas tablas.
+     La contraseña aleatoria de un cliente se le muestra al administrador una sola vez.
+  5. Seguridad por fila (RLS) en todas las tablas: cada rol solo ve y hace lo que le toca.
+     Sin sesión (solo la llave publicable) no se puede leer nada.
+  6. Las citas se crean, confirman y cancelan solo con funciones (`crear_cita`,
+     `asignar_mecanico`, `cancelar_cita`) que revisan horario, cupo y permisos.
+
+  **Roles**
+  - administrador: todo.
+  - empleado: consulta el inventario y registra salidas (botón −).
+  - mecanico: lo mismo que el empleado y además se le asignan citas. Puede no tener cuenta
+    (sin correo): entonces no entra al sistema, pero cuenta como lugar en la agenda.
+  - cliente: su bienvenida, sus citas, sus vehículos y su carnet.
+  El rol de una cuenta nueva sale de su ficha en `empleados` (empleado, mecánico o administrador);
+  si no tiene, admin@ipits.com y empleado@ipits.com son las cuentas iniciales; cualquier
+  otro correo es cliente. El `puesto` del personal solo clasifica, no da permisos.
+  Siempre queda al menos un administrador activo y nadie se suspende a sí mismo.
+
+  **Horario de citas**
+  Lunes a viernes 9:00–18:00 y sábado 9:00–13:00; domingo cerrado. Bloques de 2 horas
+  (9, 11, 13 y 15 h; sábado 9 y 11 h). Un servicio aparta su duración redondeada a bloques
+  de 2 h. Cupo por bloque = número de mecánicos activos.
+
+  **Vistas** (respetan RLS con security_invoker)
+  - `v_articulos`: artículos + `stock` (suma de movimientos) + `proveedor_nombre`.
+  - `v_proveedores`: proveedores + `total_articulos`.
+
+  **Funciones**
+  - Acceso: `rol_actual()`, `cliente_actual()`, `registrar_acceso()`, `usuario_libre()`.
+  - Triggers: `crear_perfil()` (al crear una cuenta en Auth), `vincular_cliente()` y
+    `vincular_empleado()` (al guardar una ficha), `sincronizar_mecanico()` (el personal con rol
+    mecánico se copia a `mecanicos`), `proteger_admins()` (al cambiar rol o estado de un perfil),
+    `tocar_actualizado()` (actualizado_en).
+  - Inventario: `registrar_movimiento()`.
+  - Citas: `horario_del_dia()`, `minutos_reservados()`, `horario_libre()`, `mecanico_libre()`,
+    `horarios_disponibles()`, `crear_cita()`, `asignar_mecanico()`, `cancelar_cita()`,
+    `concluir_cita()`, `marcar_citas_vistas()`, `cierre_diario()`.
+  - Puntos: `puntos_por_categoria()` (Revisión 50 · Mantenimiento 100 · Cambio de piezas 150 ·
+    Reparación 200), `saldo_puntos()`, `canjear_puntos()` (múltiplos de 100; 100 puntos = $20).
+
+  **Trazabilidad**: proveedor → lote/entrega (quién recibió) → kardex → salida ligada a una cita
+  (cliente, vehículo y quién instaló). Responde: qué clientes recibió un lote (hacia adelante) y
+  de qué proveedor y entrega salió lo usado con un cliente (hacia atrás). Nada se borra: los lotes
+  se anulan y los usos se corrigen con un movimiento contrario; todo con motivo en la bitácora.
+  Funciones: `registrar_lote()`, `editar_lote()`, `anular_lote()`, `usar_lote()`,
+  `corregir_movimiento()`, `disponible_lote()`, `trazabilidad_cliente()` (respaldo del cliente).
+
+  **Cierre diario (cronjob)**: pg_cron corre `cierre_diario()` a las 7:00 pm de Ciudad de México
+  (`0 1 * * *` en UTC). Marca como `no_asistio` las citas confirmadas de hoy que ya terminaron y
+  no se concluyeron, y guarda en `resumenes_diarios` el resumen del siguiente día hábil.
+
+  **Fotos de vehículos**: Supabase Storage, bucket privado `vehiculos`, ruta
+  `<id del cliente>/<id del vehículo>-<fecha>.jpg`. El cliente sube y borra las de su carpeta;
+  el administrador las ve todas; la página usa enlaces temporales (1 hora).
+  '''
+}
+
+// ============================================================================
+//  1. ACCESO
+// ============================================================================
+
+Table auth.users [headercolor: #55557A] {
+  id uuid [pk]
+  email varchar [unique]
+  encrypted_password varchar [note: 'Hash de la contraseña. Lo maneja Supabase.']
+
+  Note: '''
+  Tabla de Supabase Auth (no la crea esquema.sql). Las cuentas se crean en
+  Authentication → Users. Solo se muestran las columnas que usa IPITS.
+  '''
+}
+
+Table perfiles [headercolor: #E8002D] {
+  id uuid [pk, note: 'Mismo id que la cuenta en auth.users']
+  usuario text [not null, unique, note: 'Parte del correo antes de la @ (con sufijo si se repite). Se ve arriba a la derecha.']
+  nombre text [not null, note: 'Para clientes, se copia de su ficha en clientes']
+  correo text [not null, unique, note: 'En minúsculas']
+  telefono text [not null, default: '']
+  rol text [not null, default: 'cliente', note: 'administrador | empleado | mecanico | cliente']
+  activo boolean [not null, default: true, note: 'false = no puede iniciar sesión']
+  ultimo_acceso timestamptz
+  creado_en timestamptz [not null, default: `now()`]
+  actualizado_en timestamptz [not null, default: `now()`]
+
+  Note: '''
+  Un perfil por cuenta. Lo crea solo el trigger crear_perfil() al dar de alta la cuenta:
+  admin@ipits.com → administrador · empleado@ipits.com → empleado · otro correo → cliente.
+  RLS: cada quien ve el suyo; el administrador ve y edita todos.
+  CHECK · rol in (administrador, empleado, mecanico, cliente)
+  '''
+}
+
+Table empleados [headercolor: #E8002D] {
+  id bigint [pk, increment]
+  nombre text [not null]
+  correo text [unique, note: 'En minúsculas. Su usuario para entrar. Solo un mecánico puede no tenerlo (no entra al sistema). No se cambia si ya tiene cuenta.']
+  telefono text [not null, default: '']
+  puesto text [not null, default: '', note: 'Recepción, Almacén, o la especialidad del mecánico. Solo clasifica, no da permisos.']
+  rol text [not null, default: 'empleado', note: 'empleado | mecanico | administrador (permisos de su cuenta)']
+  activo boolean [not null, default: true, note: 'false = suspendido: sin acceso y, si es mecánico, sin citas nuevas']
+  perfil_id uuid [unique, note: 'Se llena solo cuando existe la cuenta en Auth con el mismo correo. Nulo = "Pendiente en Supabase".']
+  creado_por text [not null, default: '']
+  creado_en timestamptz [not null, default: `now()`]
+  actualizado_en timestamptz [not null, default: `now()`]
+
+  Note: '''
+  Personal del taller (Usuarios → Personal), incluidos los mecánicos. Al guardar o editar,
+  vincular_empleado() la liga con su cuenta y le pasa nombre, teléfono, rol y estado al perfil:
+  cambiar el rol aquí cambia sus permisos. sincronizar_mecanico() copia a los de rol mecánico a la
+  tabla mecanicos. Un correo no puede ser cliente y empleado a la vez.
+  RLS: solo el administrador.
+  CHECK · rol in (empleado, administrador, mecanico) · correo en minúsculas · correo obligatorio salvo para mecánicos
+  '''
+}
+
+// ============================================================================
+//  2. CLIENTES
+// ============================================================================
+
+Table clientes [headercolor: #F5A623] {
+  id bigint [pk, increment]
+  nombre text [not null]
+  edad integer [not null]
+  lugar text [not null, note: 'Ciudad o municipio']
+  correo text [not null, unique, note: 'Será su usuario para entrar. No se cambia si ya tiene cuenta.']
+  telefono text [not null, default: '']
+  perfil_id uuid [unique, note: 'Se llena solo cuando existe la cuenta en Auth con el mismo correo. Nulo = "Pendiente en Supabase".']
+  aviso_aceptado_en timestamptz [not null, default: `now()`, note: 'Aceptó el aviso de privacidad']
+  creado_por text [not null, default: '', note: 'Usuario del administrador que capturó la ficha']
+  creado_en timestamptz [not null, default: `now()`]
+  actualizado_en timestamptz [not null, default: `now()`]
+
+  Note: '''
+  Ficha del cliente que captura el administrador (Usuarios → Nuevo cliente).
+  Al guardar o editar, vincular_cliente() la liga con su cuenta y copia nombre y teléfono al perfil.
+  RLS: el administrador gestiona todas; el cliente solo lee la suya.
+  CHECK · edad between 1 and 120 · correo en minúsculas · correo distinto de admin@ y empleado@ipits.com
+  '''
+}
+
+Table vehiculos [headercolor: #F5A623] {
+  id bigint [pk, increment]
+  cliente_id bigint [not null]
+  tipo_vehiculo text [not null, note: 'Automóvil | Camioneta / SUV | Pickup | Motocicleta | Otro']
+  marca text [not null]
+  modelo text [not null]
+  color text [not null]
+  placa text [not null, note: 'Mayúsculas, 4 a 10 letras, números o guiones']
+  caracteristicas text [not null, default: '']
+  foto_path text [note: 'Ruta de la foto en el bucket privado "vehiculos" de Storage. La sube el cliente.']
+  creado_en timestamptz [not null, default: `now()`]
+
+  indexes {
+    (cliente_id, placa) [unique]
+  }
+
+  Note: '''
+  "Mis vehículos" del cliente, para agendar más rápido. Se pueden borrar: las citas
+  guardan su propia copia de los datos del vehículo.
+  RLS: el cliente agrega, ve y borra los suyos; el administrador los ve todos.
+  '''
+}
+
+// ============================================================================
+//  3. CITAS
+// ============================================================================
+
+Table servicios [headercolor: #3A1C5A] {
+  id bigint [pk, increment]
+  nombre text [not null, unique]
+  categoria text [not null, note: 'Revisión | Mantenimiento | Cambio de piezas | Reparación']
+  descripcion text [not null, default: '']
+  duracion_min integer [not null, note: 'De 30 a 480, múltiplo de 30. Define los bloques de 2 h que aparta.']
+  precio numeric(10,2) [not null, note: 'Mano de obra en pesos; las piezas se cotizan aparte']
+  activo boolean [not null, default: true]
+  creado_en timestamptz [not null, default: `now()`]
+  actualizado_en timestamptz [not null, default: `now()`]
+
+  Note: '''
+  Catálogo de servicios con precios (pantalla Servicios). Arranca con 12 de ejemplo.
+  Editar un precio no cambia las citas ya agendadas (guardan su copia).
+  RLS: cualquiera con sesión lo consulta; solo el administrador crea y edita.
+  CHECK · duracion_min between 30 and 480 y múltiplo de 30 · precio >= 0
+  '''
+}
+
+Table mecanicos [headercolor: #3A1C5A] {
+  id bigint [pk, increment]
+  nombre text [not null]
+  especialidad text [not null, default: '']
+  telefono text [not null, default: '']
+  activo boolean [not null, default: true, note: 'Cada mecánico activo es un lugar por bloque en la agenda']
+  empleado_id bigint [unique, note: 'Su ficha en empleados (rol mecánico)']
+  creado_en timestamptz [not null, default: `now()`]
+  actualizado_en timestamptz [not null, default: `now()`]
+
+  Note: '''
+  Mecánicos asignables a citas. Ya no se capturan aquí: es una copia automática del personal
+  con rol mecánico (sincronizar_mecanico()). Los 3 de ejemplo se pasan a Personal sin correo.
+  RLS: el administrador los consulta; el cliente solo ve el nombre del asignado a sus citas.
+  '''
+}
+
+Table citas [headercolor: #3A1C5A] {
+  id bigint [pk, increment, note: 'Folio del PDF: CITA-00001']
+  cliente_id bigint [not null]
+  vehiculo_id bigint [note: 'Vehículo registrado con el que se agendó (nulo si se borró o se escribió a mano)']
+  servicio_id bigint [note: 'Nulo solo en citas de versiones anteriores']
+  mecanico_id bigint [note: 'Nulo mientras está pendiente']
+  fecha date [not null]
+  hora time [not null, note: 'Inicio de bloque: 9, 11, 13 o 15 h (sábado 9 u 11 h)']
+  duracion_min integer [not null, default: 60, note: 'Copia de la duración del servicio al agendar']
+  precio numeric(10,2) [note: 'Copia del precio del servicio al agendar']
+  tipo_vehiculo text [not null]
+  marca text [not null]
+  modelo text [not null]
+  placa text [not null]
+  color text [not null]
+  caracteristicas text [not null, default: '', note: 'Lo que necesita en esta visita']
+  estado text [not null, default: 'pendiente', note: 'pendiente | confirmada | concluida | no_asistio | cancelada']
+  puntos integer [note: 'Puntos ganados al concluir (según la categoría del servicio)']
+  concluida_en timestamptz
+  trabajo_realizado text [not null, default: '', note: 'Lo que hizo el taller; lo ve el cliente en su carnet']
+  creada_por text [not null, note: 'administrador | cliente']
+  visto_por_cliente boolean [not null, default: false, note: 'false = el cliente verá un aviso al entrar (cita nueva o confirmada)']
+  cancelada_por text [note: 'administrador | cliente']
+  cancelada_en timestamptz
+  creado_en timestamptz [not null, default: `now()`]
+  actualizado_en timestamptz [not null, default: `now()`]
+
+  indexes {
+    cliente_id
+    fecha
+  }
+
+  Note: '''
+  Ciclo: el cliente agenda → pendiente · el administrador asigna mecánico → confirmada ·
+  el administrador registra el servicio → concluida (otorga puntos) ·
+  el cierre diario de las 7:00 pm marca las confirmadas no concluidas → no_asistio (aún se pueden concluir) ·
+  cualquiera de los dos cancela (sin motivo) → cancelada. El administrador puede agendar
+  ya con mecánico (sale confirmada).
+  Los datos del vehículo, el precio y la duración se copian al agendar para que el
+  historial y el PDF no cambien después.
+  RLS: el administrador ve todas; el cliente solo las suyas. Nadie escribe directo:
+  todo pasa por crear_cita(), asignar_mecanico() y cancelar_cita().
+  CHECK · estado in (pendiente, confirmada, concluida, no_asistio, cancelada) · confirmada y concluida requieren mecanico_id
+  CHECK · placa ~ '^[A-Z0-9-]{4,10}$'
+  '''
+}
+
+Table canjes [headercolor: #3A1C5A] {
+  id bigint [pk, increment]
+  cliente_id bigint [not null]
+  puntos integer [not null, note: 'Múltiplo de 100']
+  descuento numeric(10,2) [not null, note: 'puntos / 5 (100 puntos = $20)']
+  descripcion text [not null, default: '']
+  creado_por text [not null, default: '']
+  creado_en timestamptz [not null, default: `now()`]
+
+  indexes {
+    cliente_id
+  }
+
+  Note: '''
+  Canjes de puntos por descuento. Saldo = puntos de citas concluidas menos puntos canjeados.
+  Solo se crean con canjear_puntos(), que no deja canjear más del saldo.
+  RLS: el administrador ve todos; el cliente los suyos.
+  CHECK · puntos > 0 y múltiplo de 100 · descuento >= 0
+  '''
+}
+
+Table resumenes_diarios [headercolor: #3A1C5A] {
+  fecha date [pk, note: 'Día que se resume (siguiente día hábil)']
+  fecha_cierre date [not null, note: 'Día que se cerró']
+  generado_en timestamptz [not null, default: `now()`]
+  citas_cerradas integer [not null, default: 0, note: 'Marcadas no_asistio en ese cierre']
+  total integer [not null, default: 0]
+  confirmadas integer [not null, default: 0]
+  por_confirmar integer [not null, default: 0]
+  detalle jsonb [not null, default: '[]', note: 'Citas del día: hora, estado, servicio, cliente, mecánico, placa']
+
+  Note: '''
+  Lo escribe cierre_diario() (pg_cron a las 7:00 pm o el botón "Generar ahora" de Inicio).
+  RLS: solo el administrador lo consulta.
+  '''
+}
+
+// ============================================================================
+//  4. CATÁLOGO
+// ============================================================================
+
+Table proveedores [headercolor: #E8002D] {
+  id bigint [pk, increment]
+  razon_social text [not null]
+  nombre_comercial text [not null, default: '']
+  rfc text [not null, default: '', note: 'Opcional; si se escribe, único y de 12 o 13 caracteres']
+  contacto_nombre text [not null, default: '']
+  telefono text [not null, default: '']
+  correo text [not null, default: '']
+  direccion text [not null, default: '']
+  ciudad text [not null, default: '']
+  dias_credito integer [not null, default: 0]
+  activo boolean [not null, default: true]
+  creado_en timestamptz [not null, default: `now()`]
+  actualizado_en timestamptz [not null, default: `now()`]
+
+  indexes {
+    rfc [unique, name: 'proveedores_rfc_unico', note: 'Índice parcial: solo cuando el RFC no está vacío']
+  }
+
+  Note: '''
+  Pantalla Proveedores: 10 campos (razón social, nombre comercial, RFC, contacto, teléfono,
+  correo, dirección, ciudad, días de crédito y estado). Arranca con 10 de ejemplo.
+  Borrar solo si no tiene artículos ni movimientos (ON DELETE RESTRICT); si no, se deshabilita.
+  RLS: lo ve el personal (administrador y empleado); solo el administrador lo gestiona.
+  CHECK · dias_credito >= 0 · rfc vacío o ~ '^[A-ZÑ&0-9]{12,13}$'
+  '''
+}
+
+// ============================================================================
+//  5. INVENTARIO
+// ============================================================================
+
+Table articulos [headercolor: #F5A623] {
+  id bigint [pk, increment]
+  sku text [not null, unique, note: 'Código en mayúsculas. Ej. LUB-001']
+  nombre text [not null]
+  categoria text [not null, note: 'Lubricantes y fluidos · Filtros · Frenos · Encendido y eléctrico · Suspensión y dirección · Llantas · Consumibles · Herramienta']
+  unidad text [not null, note: 'pza | lt | kg | juego | caja']
+  ubicacion text [not null, note: 'Pasillo/estante. Ej. A-01']
+  existencia_minima integer [not null, default: 0, note: 'Igual o por debajo → "Stock bajo"']
+  proveedor_id bigint
+  activo boolean [not null, default: true, note: 'false = deshabilitado (bote de basura). No se borra.']
+  deshabilitado_en timestamptz
+  creado_en timestamptz [not null, default: `now()`]
+  actualizado_en timestamptz [not null, default: `now()`]
+
+  indexes {
+    proveedor_id
+  }
+
+  Note: '''
+  Inventario. La existencia no es columna: la calcula la vista v_articulos (stock).
+  Estado: stock <= 0 → Agotado · <= existencia_minima → Stock bajo · si no → En existencia.
+  RLS: lo ve el personal; solo el administrador crea y edita (no hay borrado).
+  CHECK · existencia_minima >= 0 · unidad in (pza, lt, kg, juego, caja)
+  '''
+}
+
+Table movimientos [headercolor: #F5A623] {
+  id bigint [pk, increment]
+  articulo_id bigint [not null]
+  tipo text [not null, note: 'entrada | salida | ajuste']
+  motivo text [not null, note: 'Ej. Compra a proveedor · Orden de servicio · Conteo físico']
+  cantidad integer [not null, note: 'Con signo: entrada > 0, salida < 0, ajuste ≠ 0']
+  existencia_antes integer [not null]
+  existencia_despues integer [not null]
+  proveedor_id bigint [note: 'Solo en entradas']
+  referencia text [not null, default: '', note: 'Placa u orden de servicio (obligatoria en "Orden de servicio")']
+  nota text [not null, default: '']
+  usuario text [not null, note: 'Usuario que lo registró (lo pone el servidor)']
+  fecha timestamptz [not null, default: `now()`]
+  lote_id bigint [note: 'Lote de donde salió o al que entró (trazabilidad)']
+  cita_id bigint [note: 'Cita donde se usó la pieza (salidas de trazabilidad)']
+  empleado_id bigint [note: 'Empleado responsable: quién recibió (entrada) o quién instaló (salida)']
+  corrige_id bigint [unique, note: 'Si es una corrección, el movimiento que corrige (el original no se borra)']
+
+  indexes {
+    articulo_id
+    proveedor_id
+  }
+
+  Note: '''
+  KARDEX: solo se agregan filas, con registrar_movimiento(), que en una transacción
+  bloquea el artículo, calcula la existencia y valida (el empleado solo registra salidas;
+  no se puede sacar más de lo que hay).
+  RLS: lo consulta el personal; no hay INSERT, UPDATE ni DELETE directos.
+  CHECK · tipo y signo: entrada > 0, salida < 0, ajuste ≠ 0 · existencia_despues >= 0
+  '''
+}
+
+// ============================================================================
+//  GRUPOS (para ordenar el diagrama)
+// ============================================================================
+
+TableGroup acceso {
+  auth.users
+  perfiles
+  empleados
+}
+
+TableGroup clientes_y_vehiculos {
+  clientes
+  vehiculos
+}
+
+TableGroup agenda {
+  servicios
+  mecanicos
+  citas
+  canjes
+  resumenes_diarios
+}
+
+TableGroup catalogo {
+  proveedores
+}
+
+TableGroup inventario {
+  articulos
+  movimientos
+}
+
+TableGroup trazabilidad {
+  lotes
+  bitacora_trazabilidad
+}
+
+Table lotes [headercolor: #55557A] {
+  id bigint [pk, increment]
+  codigo text [unique, note: 'Código interno L-AAAAMMDD-0001 (lo pone un trigger)']
+  articulo_id bigint [not null]
+  proveedor_id bigint [not null]
+  lote_fabricante text [not null, default: '', note: 'Lote impreso en el empaque, si trae']
+  nota_remision text [not null, default: '', note: 'Documento de la entrega']
+  fecha_recepcion date [not null]
+  fecha_caducidad date
+  cantidad integer [not null]
+  marca text [not null, default: '']
+  importador text [not null, default: '', note: 'Importador / distribuidor (datos del empaque)']
+  pais_origen text [not null, default: '']
+  recibido_por bigint [not null, note: 'Empleado responsable de la recepción']
+  notas text [not null, default: '']
+  estado text [not null, default: 'activo', note: 'activo | anulado (nunca se borra)']
+  anulado_motivo text
+  anulado_por text
+  anulado_en timestamptz
+  creado_por text [not null, default: '']
+  creado_en timestamptz [not null, default: `now()`]
+  actualizado_en timestamptz [not null, default: `now()`]
+
+  Note: '''
+  Cada entrega de un proveedor. Al registrarla se crea su entrada en el kardex.
+  Ejemplo real: Sensor TPS TOMCO TI (hecho en China; importado por Motores Universales Sigma
+  S.A. de C.V.), proveedor: refaccionaria de José Antonio Rubio Morales (Temixco), 01/12/2026.
+  RLS: solo el administrador. Se escribe solo con las funciones de trazabilidad.
+  CHECK · cantidad > 0 · caducidad >= recepción · estado in (activo, anulado)
+  '''
+}
+
+Table bitacora_trazabilidad [headercolor: #55557A] {
+  id bigint [pk, increment]
+  tabla text [not null, note: 'lotes | movimientos']
+  registro_id bigint [not null]
+  accion text [not null, note: 'crear | editar | usar | anular | corregir']
+  motivo text [not null, default: '']
+  antes jsonb
+  despues jsonb
+  usuario text [not null, default: '']
+  fecha timestamptz [not null, default: `now()`]
+
+  Note: 'Rastro de cada alta, corrección, uso, anulación y corrección de uso, con motivo y valores antes/después. Solo se agrega. RLS: solo el administrador.'
+}
+
+// ============================================================================
+//  RELACIONES  (> muchos a uno · - uno a uno)
+// ============================================================================
+
+// --- Acceso ---
+Ref: perfiles.id - auth.users.id [delete: cascade]
+Ref: empleados.perfil_id - perfiles.id [delete: set null]
+Ref: mecanicos.empleado_id - empleados.id [delete: set null]
+
+// --- Clientes ---
+Ref: clientes.perfil_id - perfiles.id [delete: set null]
+Ref: vehiculos.cliente_id > clientes.id [delete: cascade]
+
+// --- Citas ---
+Ref: citas.cliente_id > clientes.id [delete: restrict]
+Ref: citas.vehiculo_id > vehiculos.id [delete: set null]
+Ref: citas.servicio_id > servicios.id [delete: restrict]
+Ref: citas.mecanico_id > mecanicos.id [delete: restrict]
+Ref: canjes.cliente_id > clientes.id [delete: restrict]
+
+// --- Inventario ---
+Ref: articulos.proveedor_id > proveedores.id [delete: restrict]
+Ref: movimientos.articulo_id > articulos.id [delete: restrict]
+Ref: movimientos.proveedor_id > proveedores.id [delete: restrict]
+
+// --- Trazabilidad ---
+Ref: lotes.articulo_id > articulos.id [delete: restrict]
+Ref: lotes.proveedor_id > proveedores.id [delete: restrict]
+Ref: lotes.recibido_por > empleados.id [delete: restrict]
+Ref: movimientos.lote_id > lotes.id [delete: restrict]
+Ref: movimientos.cita_id > citas.id [delete: restrict]
+Ref: movimientos.empleado_id > empleados.id [delete: restrict]
+Ref: movimientos.corrige_id - movimientos.id [delete: restrict]

@@ -1,0 +1,334 @@
+/* ============================================================
+   IPITS — Página de acceso al sistema de inventario
+   Usa las variables y el header/footer de ../css/style.css
+   ============================================================ */
+
+.pagina-ipits {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+.ipits-main {
+    position: relative;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 20px;
+    overflow: hidden;
+}
+
+/* Engranes de marca de agua */
+.ipits-main::before,
+.ipits-main::after {
+    content: "";
+    position: absolute;
+    background: var(--engrane) no-repeat center / contain;
+    pointer-events: none;
+}
+
+.ipits-main::before {
+    top: -80px;
+    right: -120px;
+    width: 380px;
+    height: 380px;
+    transform: rotate(12deg);
+}
+
+.ipits-main::after {
+    bottom: -70px;
+    left: -90px;
+    width: 240px;
+    height: 240px;
+    transform: rotate(-10deg);
+}
+
+/* ── Tarjeta de acceso ── */
+.login-card {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 420px;
+    padding: 40px 32px 32px;
+    background-color: var(--azul-profundo);
+    border: 1px solid var(--morado-borde);
+    border-top: 4px solid var(--rojo-rb);
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    text-align: center;
+}
+
+.login-logo {
+    display: block;
+    width: 88px;
+    height: auto;
+    margin: 0 auto 14px;
+    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.6));
+}
+
+.login-card h1 {
+    font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+    font-size: 2.8rem;
+    line-height: 1;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--blanco);
+}
+
+.login-card h1::after {
+    content: "";
+    display: block;
+    width: 70px;
+    height: 4px;
+    margin: 12px auto 0;
+    background-color: var(--rojo-rb);
+    border-radius: 2px;
+}
+
+.login-sub {
+    margin: 18px 0 28px;
+    color: var(--blanco-suave);
+    line-height: 1.5;
+}
+
+/* ── Formulario ── */
+.login-form {
+    text-align: left;
+}
+
+.campo {
+    margin-bottom: 18px;
+}
+
+.campo label {
+    display: block;
+    margin-bottom: 6px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--amarillo-rb);
+}
+
+.campo input {
+    width: 100%;
+    padding: 12px 14px;
+    background-color: var(--fondo-body);
+    border: 2px solid var(--morado-borde);
+    border-radius: 8px;
+    color: var(--blanco);
+    font: inherit;
+    font-size: 1rem;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.campo input:focus {
+    outline: none;
+    border-color: var(--amarillo-rb);
+    box-shadow: 0 0 0 3px rgba(245, 166, 35, 0.25);
+}
+
+.campo input[aria-invalid="true"] {
+    border-color: var(--rojo-texto);
+}
+
+.campo-clave {
+    position: relative;
+}
+
+.campo-clave input {
+    padding-right: 96px;
+}
+
+.ver-clave {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    padding: 6px 10px;
+    background: transparent;
+    border: 1px solid var(--morado-borde);
+    border-radius: 6px;
+    color: var(--blanco-suave);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transform: translateY(-50%);
+    transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.ver-clave:hover,
+.ver-clave:focus-visible {
+    border-color: var(--amarillo-rb);
+    color: var(--blanco);
+}
+
+.ver-clave:focus-visible,
+.btn-login:focus-visible,
+.login-volver:focus-visible {
+    outline: 3px solid var(--amarillo-rb);
+    outline-offset: 2px;
+}
+
+/* Mensajes de error / información */
+.login-msg {
+    margin: 0 0 16px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    line-height: 1.45;
+    color: var(--blanco);
+}
+
+.login-msg.error {
+    background-color: rgba(232, 0, 45, 0.14);
+    border: 1px solid var(--rojo-rb);
+}
+
+.login-msg.info {
+    background-color: rgba(245, 166, 35, 0.14);
+    border: 1px solid var(--amarillo-rb);
+}
+
+/* Botón principal */
+.btn-login {
+    width: 100%;
+    padding: 13px;
+    background-color: var(--rojo-rb);
+    border: 2px solid var(--rojo-rb);
+    border-radius: 8px;
+    color: var(--blanco);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 1.3rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.btn-login:hover:not(:disabled) {
+    background-color: #ff1f48;
+    transform: translateY(-2px);
+}
+
+.btn-login:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+.login-demo {
+    margin-top: 18px;
+    padding: 6px 10px;
+    background-color: rgba(245, 166, 35, 0.12);
+    border: 1px solid var(--amarillo-rb);
+    border-radius: 8px;
+    font-size: 0.8rem;
+    color: var(--blanco);
+}
+
+.login-ayuda {
+    margin-top: 22px;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--blanco-suave);
+}
+
+.login-volver {
+    display: inline-block;
+    margin-top: 14px;
+    color: var(--blanco-suave);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.login-volver:hover {
+    color: var(--blanco);
+}
+
+.login-privacidad {
+    margin-top: 16px;
+    font-size: 0.85rem;
+    color: var(--blanco-suave);
+}
+
+.login-privacidad a {
+    color: var(--blanco);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* ============================================================
+   AVISO DE PRIVACIDAD
+   ============================================================ */
+.aviso-main {
+    flex: 1;
+    width: min(860px, 100%);
+    margin: 0 auto;
+    padding: 48px 16px 64px;
+    line-height: 1.7;
+    color: var(--blanco-suave);
+}
+
+.aviso-main h1 {
+    margin: 0 0 6px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 2.4rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--blanco);
+}
+
+.aviso-main h2 {
+    margin: 32px 0 8px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 1.45rem;
+    letter-spacing: 0.04em;
+    color: var(--amarillo-rb);
+}
+
+.aviso-main strong {
+    color: var(--blanco);
+}
+
+.aviso-main a {
+    color: var(--blanco);
+    text-underline-offset: 3px;
+}
+
+.aviso-fecha {
+    font-size: 0.9rem;
+}
+
+@media (max-width: 1080px) {
+    .ipits-main {
+        padding: 40px 16px;
+    }
+
+    .login-card {
+        padding: 32px 22px 26px;
+    }
+
+    .ipits-main::before {
+        top: -50px;
+        right: -90px;
+        width: 260px;
+        height: 260px;
+    }
+
+    .ipits-main::after {
+        bottom: -50px;
+        left: -60px;
+        width: 160px;
+        height: 160px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .campo input,
+    .ver-clave,
+    .btn-login {
+        transition: none;
+    }
+}

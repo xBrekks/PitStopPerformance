@@ -1,0 +1,4 @@
+# Llaves y datos privados: nunca subir a GitHub
+info_para_subase.txt
+*.env
+.env*
