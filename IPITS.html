@@ -15,7 +15,7 @@
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700&family=Nunito:wght@400;600&display=swap"></noscript>
 
     <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/ipits.css?v=5">
+    <link rel="stylesheet" href="css/ipits.css?v=6">
 </head>
 <body class="pagina-ipits">
 
@@ -81,6 +81,9 @@
                     </div>
                 </div>
 
+                <!-- Verificación anti-bots (Cloudflare Turnstile); la dibuja js/login.js -->
+                <div class="campo-captcha" id="captcha" data-sitekey="0x4AAAAAAGmUWgFFP0eKtHnG"></div>
+
                 <p class="login-msg" id="loginMsg" role="alert" hidden></p>
 
                 <button type="submit" class="btn-login" id="btnLogin">Iniciar sesión</button>
@@ -109,9 +112,10 @@
 
     <script src="js/main.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
-    <script src="js/supabase.js?v=26" defer></script>
-    <script src="js/auth.js?v=26" defer></script>
-    <script src="js/login.js?v=26" defer></script>
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" id="cfTurnstile" defer></script>
+    <script src="js/supabase.js?v=27" defer></script>
+    <script src="js/auth.js?v=27" defer></script>
+    <script src="js/login.js?v=27" defer></script>
     <!-- Aviso si falta algún archivo (por ejemplo js/auth.js, que es nuevo) -->
     <script>
         window.addEventListener("load", function () {

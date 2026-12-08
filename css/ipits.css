@@ -171,6 +171,17 @@
     outline-offset: 2px;
 }
 
+/* Verificación anti-bots (Cloudflare Turnstile) */
+.campo-captcha {
+    min-height: 65px; /* reserva el alto del recuadro para que la tarjeta no brinque al aparecer */
+    margin: 0 0 16px;
+}
+
+.campo-captcha:empty {
+    min-height: 0;
+    margin: 0;
+}
+
 /* Mensajes de error / información */
 .login-msg {
     margin: 0 0 16px;

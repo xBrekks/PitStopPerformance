@@ -119,11 +119,18 @@
 
     const API = {
         /** Devuelve la sesión si los datos son correctos; null si no lo son. */
-        async iniciar(usuario, clave) {
+        /** captcha: respuesta de Cloudflare Turnstile. Supabase la valida con la llave secreta
+         *  (Authentication → Attack Protection); si ahí no está activado, simplemente la ignora. */
+        async iniciar(usuario, clave, captcha) {
             if (!db) sinConexion();
-            const { error } = await db.auth.signInWithPassword({ email: correoDe(usuario), password: String(clave || "") });
+            const datos = { email: correoDe(usuario), password: String(clave || "") };
+            if (captcha) datos.options = { captchaToken: captcha };
+            const { error } = await db.auth.signInWithPassword(datos);
             if (error) {
                 if (/invalid login credentials/i.test(error.message)) return null;
+                if (/captcha/i.test(error.message)) {
+                    falla("No se pudo comprobar que no eres un robot. Espera a que aparezca la palomita de verificación e intenta de nuevo.");
+                }
                 falla("No se pudo iniciar sesión: " + error.message);
             }
             const perfil = await perfilActual();
