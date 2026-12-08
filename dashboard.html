@@ -24,7 +24,7 @@
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700&family=Nunito:wght@400;600&display=swap"></noscript>
 
     <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/dashboard.css?v=25">
+    <link rel="stylesheet" href="css/dashboard.css?v=26">
 </head>
 <body class="app">
     <a class="saltar" href="#contenido">Saltar al contenido</a>
@@ -1244,9 +1244,19 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
     <!-- Genera el PDF de la cita en el navegador -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="js/supabase.js?v=25"></script>
-    <script src="js/auth.js?v=25"></script>
-    <script src="js/datos.js?v=25"></script>
-    <script src="js/dashboard.js?v=25"></script>
+    <script src="js/supabase.js?v=26"></script>
+    <script src="js/auth.js?v=26"></script>
+    <script src="js/datos.js?v=26"></script>
+    <!-- Dashboard por secciones: comparten constantes y funciones, el orden importa (base primero, app al final) -->
+    <script src="js/dashboard/base.js?v=26"></script>
+    <script src="js/dashboard/inicio.js?v=26"></script>
+    <script src="js/dashboard/inventario.js?v=26"></script>
+    <script src="js/dashboard/usuarios.js?v=26"></script>
+    <script src="js/dashboard/citas.js?v=26"></script>
+    <script src="js/dashboard/servicios.js?v=26"></script>
+    <script src="js/dashboard/vehiculos.js?v=26"></script>
+    <script src="js/dashboard/historial.js?v=26"></script>
+    <script src="js/dashboard/instalacion.js?v=26"></script>
+    <script src="js/dashboard/app.js?v=26"></script>
 </body>
 </html>
