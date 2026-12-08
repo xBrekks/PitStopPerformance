@@ -207,20 +207,52 @@ document.addEventListener("DOMContentLoaded", () => {
        4. SCROLLTELLING UNIVERSAL (animaciones al hacer scroll)
        ============================================================ */
     const elementosAnimables = document.querySelectorAll(
-        ".animar-arriba, .animar-izquierda, .animar-derecha, .animar-scroll, .animar-scroll-right"
+        ".animar-arriba, .animar-izquierda, .animar-derecha, .animar-scroll, .animar-scroll-right, .animar-org"
     );
 
     if ("IntersectionObserver" in window) {
-        const observador = new IntersectionObserver((entradas, obs) => {
+        const pendientes = new Set(elementosAnimables);
+
+        const alEntrar = (entradas, obs) => {
             entradas.forEach((entrada) => {
                 if (entrada.isIntersecting) {
                     entrada.target.classList.add("visible");
                     obs.unobserve(entrada.target); // solo la primera vez
+                    pendientes.delete(entrada.target);
                 }
             });
-        }, { threshold: 0.15 });
+        };
+        // Elementos normales: aparecen cuando se ve el 15 % de ellos
+        const observador = new IntersectionObserver(alEntrar, { threshold: 0.15 });
+        // Elementos muy altos (el organigrama): en cuanto cualquier parte entra a la pantalla.
+        // Con el 15 % de algo tan alto, al recargar viendo solo su parte de abajo se quedaba en blanco.
+        const observadorAlto = new IntersectionObserver(alEntrar, { threshold: 0 });
+        const observar = (el) => (el.classList.contains("animar-org") ? observadorAlto : observador).observe(el);
 
-        elementosAnimables.forEach((el) => observador.observe(el));
+        elementosAnimables.forEach(observar);
+
+        // Al recargar a media página el navegador regresa al mismo scroll: lo que quedó ARRIBA
+        // de la pantalla se muestra de inmediato y sin animación (si no, quedaría invisible y
+        // aparecería "al revés" al subir). Pasa lo mismo si se brinca de golpe con un enlace.
+        const mostrarYa = (el) => {
+            el.classList.add("sin-animacion", "visible");
+            requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("sin-animacion")));
+        };
+        const revisarPasados = () => {
+            pendientes.forEach((el) => {
+                if (el.getBoundingClientRect().bottom <= 0) {
+                    observador.unobserve(el);
+                    observadorAlto.unobserve(el);
+                    pendientes.delete(el);
+                    mostrarYa(el);
+                }
+            });
+            if (!pendientes.size) window.removeEventListener("scroll", alHacerScroll);
+        };
+        const alHacerScroll = () => revisarPasados(); // son pocos elementos y la lista se vacía pronto
+        window.addEventListener("scroll", alHacerScroll, { passive: true });
+        window.addEventListener("load", revisarPasados);
+        revisarPasados();
     } else {
         elementosAnimables.forEach((el) => el.classList.add("visible"));
     }

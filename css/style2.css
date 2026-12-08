@@ -1195,3 +1195,79 @@
         transition: none;
     }
 }
+
+/* ============================================================
+   ORGANIGRAMA: animación de entrada y correo (ajustes)
+   - El árbol aparece completo por niveles (director → staff →
+     gerentes → sus equipos) y cada tarjeta entra JUNTO con sus
+     líneas, solo con desvanecido: nada se desliza, así las líneas
+     nunca quedan solas ni desalineadas.
+   - Si al recargar la página el árbol ya quedó arriba de la
+     pantalla, se muestra al instante (main.js le pone .sin-animacion).
+   ============================================================ */
+.org-arbol.animar-org .org-raiz > .persona,
+.org-arbol.animar-org .org-raiz::before,
+.org-arbol.animar-org .org-staff,
+.org-arbol.animar-org .org-gerentes,
+.org-arbol.animar-org .org-hijos {
+    opacity: 0;
+    transition: opacity 0.6s ease-out;
+}
+.org-arbol.animar-org .org-staff { transition-delay: 0.2s; }
+.org-arbol.animar-org .org-gerentes { transition-delay: 0.45s; }
+.org-arbol.animar-org .org-hijos { transition-delay: 0.7s; }
+.org-arbol.animar-org.visible .org-raiz > .persona,
+.org-arbol.animar-org.visible .org-raiz::before,
+.org-arbol.animar-org.visible .org-staff,
+.org-arbol.animar-org.visible .org-gerentes,
+.org-arbol.animar-org.visible .org-hijos {
+    opacity: 1;
+}
+
+/* Elementos que ya habías pasado al recargar: aparecen sin animación */
+.sin-animacion,
+.sin-animacion *,
+.sin-animacion *::before,
+.sin-animacion *::after {
+    transition: none !important;
+}
+
+/* PC: el recuadro del correo toma el ancho del correo (ya no lo corta) */
+@media (min-width: 1081px) {
+    .persona-correo {
+        width: max-content;
+        max-width: 280px;
+    }
+}
+
+/* Celular */
+@media (max-width: 1080px) {
+    /* El correo cubre toda la tarjeta, con letra más legible */
+    .persona-correo,
+    .persona.abre-izq .persona-correo {
+        top: 3px;
+        bottom: 1px;
+        padding: 6px 8px;
+        background-color: rgba(10, 14, 36, 0.94);
+        border-radius: 8px;
+    }
+    .persona-correo-titulo { margin-bottom: 4px; font-size: 0.9rem; }
+    .persona-correo a { font-size: 0.72rem; line-height: 1.35; }
+
+    /* El equipo de cada gerente va recorrido a la derecha: se nota quién depende de quién */
+    .org-arbol .org-hijos .persona {
+        width: calc(var(--org-w) - 16px);
+        margin-left: 16px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .org-arbol.animar-org .org-raiz > .persona,
+    .org-arbol.animar-org .org-raiz::before,
+    .org-arbol.animar-org .org-staff,
+    .org-arbol.animar-org .org-gerentes,
+    .org-arbol.animar-org .org-hijos {
+        opacity: 1;
+        transition: none;
+    }
+}
