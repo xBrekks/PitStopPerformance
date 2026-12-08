@@ -261,7 +261,8 @@
     position: relative;
     z-index: 1;
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    /* minmax(0, 1fr): la columna no crece con el carrusel de años (3 pasos lado a lado) */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 60px;
     align-items: center;
 }
@@ -415,7 +416,7 @@
     }
 
     .historia-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .historia-viewport {
