@@ -16,13 +16,20 @@ document.addEventListener("DOMContentLoaded", () => {
         const btnRight = document.querySelector(".right-arrow");
         const seccion = document.querySelector(".slide-section");
         const total = slides.length;
-        const INTERVALO = 5000;
+        // En celular cada banner se recorre de izquierda a derecha (ver CSS): necesita más tiempo
+        const enCelular = window.matchMedia("(max-width: 1080px)");
+        const sinMovimiento = window.matchMedia("(prefers-reduced-motion: reduce)");
+        const intervalo = () => (enCelular.matches && !sinMovimiento.matches ? 9000 : 5000);
         let actual = 0;
         let timer = null;
 
         const irA = (idx) => {
-            slides[actual].classList.remove("active");
+            const saliente = slides[actual];
+            // Se queda donde iba mientras se desvanece (si no, brincaría al inicio del recorrido)
+            saliente.style.objectPosition = getComputedStyle(saliente).objectPosition;
+            saliente.classList.remove("active");
             actual = (idx + total) % total;
+            slides[actual].style.objectPosition = "";
             slides[actual].classList.add("active");
         };
 
@@ -30,7 +37,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const iniciar = () => {
             detener();
-            timer = setInterval(() => irA(actual + 1), INTERVALO);
+            timer = setInterval(() => irA(actual + 1), intervalo());
         };
 
         if (btnLeft)  btnLeft.addEventListener("click",  () => { irA(actual - 1); iniciar(); });

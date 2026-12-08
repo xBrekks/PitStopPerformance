@@ -554,3 +554,70 @@ body {
         transition: none;
     }
 }
+
+/* ============================================================
+   CARRUSEL DEL INICIO (ajuste)
+   Los banners miden 4:1 (1448 × 362) y tienen mucho texto.
+   - PC: el carrusel toma esa misma proporción, así el banner se ve
+     completo, sin recortar los lados.
+   - Celular: el carrusel es más alto y el banner se recorre despacio
+     de izquierda a derecha, para que todo el texto se lea a buen
+     tamaño (main.js le da más tiempo a cada imagen en celular).
+   ============================================================ */
+.slide-section {
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 4 / 1;
+}
+
+.slide-image {
+    object-fit: cover;
+}
+
+@keyframes recorrerBanner {
+    0%, 12% { object-position: 0% 50%; }
+    88%, 100% { object-position: 100% 50%; }
+}
+
+@media (max-width: 1080px) {
+    .slide-section {
+        aspect-ratio: auto;
+        height: clamp(200px, 60vw, 340px);
+    }
+
+    .slide-image {
+        object-fit: cover;
+        object-position: 0% 50%;
+        background-color: transparent;
+    }
+
+    .slide-image.active {
+        animation: recorrerBanner 8.5s ease-in-out both;
+    }
+
+    /* Flechas en círculo semitransparente: se ven sin tapar tanto el banner */
+    .arrow {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 38px;
+        height: 38px;
+        margin: 0 6px;
+        padding: 0 0 3px;
+        border-radius: 50%;
+        background-color: rgba(10, 14, 36, 0.6);
+        font-size: 1.5rem;
+    }
+}
+
+/* Sin animaciones (preferencia del sistema): el banner completo, sin recorrido */
+@media (max-width: 1080px) and (prefers-reduced-motion: reduce) {
+    .slide-section {
+        height: auto;
+        aspect-ratio: 4 / 1;
+    }
+
+    .slide-image.active {
+        animation: none;
+    }
+}
